@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LumaPrism" />
+  <meta name="theme-color" content="#060913" />
   <title>LumaPrism — Accessible Musical Instrument</title>
   <style>
     /* ==========================================================================
@@ -38,11 +43,24 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 20%, #101930 0%, var(--bg-deep) 75%);
+      background-color: #060913;
+      background-image: radial-gradient(circle at 50% 20%, #101930 0%, var(--bg-deep) 75%);
       color: var(--text-primary);
       font-family: var(--font-sans);
       touch-action: none;
+    }
+
+    /* Prevent white letterboxing bars in fullscreen / safe-area backdrops */
+    :fullscreen, :-webkit-full-screen {
+      background-color: #060913;
+      width: 100%;
+      height: 100%;
+    }
+
+    ::backdrop, ::-webkit-backdrop {
+      background-color: #060913;
     }
 
     /* Ambient Visual Effects Canvas */
@@ -446,22 +464,55 @@
       display: block;
     }
 
+    /* Clean Focus Mode (iPad-safe borderless view without Safari's typing popup) */
+    body.focus-mode .top-bar {
+      display: none;
+    }
+
+    body.focus-mode .playfield-wrap {
+      padding-top: max(14px, env(safe-area-inset-top, 14px));
+    }
+
+    .exit-focus-btn {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      right: 16px;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(11, 16, 29, 0.72);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    body.focus-mode .exit-focus-btn {
+      display: inline-flex;
+    }
+
     /* ==========================================================================
        WELCOME / AUDIO UNLOCK OVERLAY
        ========================================================================== */
     .start-overlay {
       position: fixed;
       inset: 0;
-      z-index: 50;
+      z-index: 40;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 24px;
-      background: radial-gradient(circle at 50% 40%, rgba(16, 30, 56, 0.94) 0%, rgba(5, 8, 17, 0.98) 100%);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      transition: opacity 0.45s ease, visibility 0.45s ease;
+      background: radial-gradient(circle at 50% 35%, rgba(18, 30, 58, 0.94) 0%, rgba(6, 9, 19, 0.98) 80%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: opacity 0.42s ease, visibility 0.42s ease;
     }
 
     .start-overlay.hidden {
@@ -470,76 +521,105 @@
       pointer-events: none;
     }
 
-    .start-btn {
-      position: relative;
+    .start-card {
+      width: 100%;
+      max-width: 480px;
+      padding: 36px 28px;
+      border-radius: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(13, 20, 38, 0.86);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       gap: 16px;
-      width: min(90vw, 460px);
-      min-height: 240px;
-      padding: 36px 32px;
-      border-radius: 32px;
-      border: 2px solid rgba(125, 211, 252, 0.48);
-      background: linear-gradient(145deg, rgba(16, 185, 129, 0.24) 0%, rgba(56, 189, 248, 0.22) 50%, rgba(99, 102, 241, 0.24) 100%);
-      color: #ffffff;
-      cursor: pointer;
-      box-shadow:
-        0 0 60px rgba(56, 189, 248, 0.28),
-        inset 0 1px 2px rgba(255, 255, 255, 0.35);
-      transition: transform 0.2s ease, box-shadow 0.25s ease;
-      text-align: center;
     }
 
-    .start-btn:hover, .start-btn:focus-visible {
-      transform: scale(1.03);
-      box-shadow:
-        0 0 80px rgba(56, 189, 248, 0.48),
-        inset 0 1px 2px rgba(255, 255, 255, 0.5);
-      outline: 3px solid #fde047;
-      outline-offset: 4px;
+    .start-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.25));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.28);
     }
 
-    .start-title {
-      font-size: clamp(1.9rem, 4vw, 2.5rem);
+    .start-card h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.02em;
     }
 
-    .start-sub {
-      font-size: clamp(1rem, 2.2vw, 1.2rem);
-      color: #dbeafe;
-      line-height: 1.45;
+    .start-card p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1.5;
+      max-width: 380px;
     }
 
-    .start-dwell-bar {
-      position: absolute;
-      bottom: 14px;
-      left: 15%;
-      width: 70%;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
+    .start-btn {
+      position: relative;
       overflow: hidden;
+      margin-top: 8px;
+      width: 100%;
+      max-width: 300px;
+      height: 64px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.32);
+      background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
+      color: #ffffff;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(14, 165, 233, 0.42);
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 36px rgba(14, 165, 233, 0.55);
+    }
+
+    .start-btn:active {
+      transform: scale(0.97);
+    }
+
+    .start-btn span {
+      position: relative;
+      z-index: 2;
     }
 
     .start-dwell-fill {
-      height: 100%;
+      position: absolute;
+      inset: 0;
       width: 0%;
-      background: linear-gradient(90deg, #34d399, #38bdf8);
-      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .start-hint {
+      font-size: 0.84rem;
+      color: rgba(154, 168, 194, 0.82);
     }
 
     /* ==========================================================================
-       SLIDE-OVER SUPPORTER / STAFF SETUP DRAWER
+       SLIDE-OVER SUPPORTER SETUP DRAWER
        ========================================================================== */
     .drawer-backdrop {
       position: fixed;
       inset: 0;
       z-index: 30;
-      background: rgba(2, 5, 12, 0.62);
+      background: rgba(4, 7, 15, 0.64);
       backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       opacity: 0;
       visibility: hidden;
       transition: opacity 0.25s ease, visibility 0.25s ease;
@@ -555,15 +635,17 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: min(92vw, 410px);
+      width: min(390px, 92vw);
       z-index: 35;
       background: var(--bg-drawer);
       border-left: 1px solid var(--border-subtle);
-      box-shadow: -12px 0 42px rgba(0, 0, 0, 0.65);
+      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.62);
       display: flex;
       flex-direction: column;
-      transform: translateX(100%);
-      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateX(104%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     .setup-drawer.open {
@@ -576,22 +658,24 @@
       justify-content: space-between;
       padding: 18px 20px;
       border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
     }
 
     .drawer-header h2 {
       margin: 0;
       font-size: 1.15rem;
       font-weight: 600;
-      letter-spacing: 0.02em;
     }
 
     .drawer-body {
       flex: 1;
       overflow-y: auto;
-      padding: 18px 20px 32px 20px;
+      padding: 18px 20px 28px 20px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
     }
 
     .setting-group {
@@ -601,70 +685,65 @@
     }
 
     .setting-label {
-      font-size: 0.82rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
       display: flex;
-      justify-content: space-between;
       align-items: center;
-    }
-
-    .setting-select, .setting-range {
-      width: 100%;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #dbe4f3;
     }
 
     .setting-select {
-      appearance: none;
-      background: rgba(25, 35, 58, 0.9);
-      border: 1px solid var(--border-subtle);
+      width: 100%;
+      padding: 11px 13px;
       border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(21, 31, 54, 0.92);
       color: var(--text-primary);
-      padding: 11px 14px;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       font-family: inherit;
-      cursor: pointer;
+      outline: none;
     }
 
     .setting-select:focus {
-      outline: 2px solid var(--accent-glow);
-      border-color: transparent;
+      border-color: var(--accent-glow);
     }
 
     .setting-range {
-      accent-color: var(--accent-glow);
+      width: 100%;
+      accent-color: #38bdf8;
       cursor: pointer;
-      height: 6px;
     }
 
     .toggle-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       cursor: pointer;
     }
 
     .toggle-row span {
-      font-size: 0.94rem;
-      color: var(--text-primary);
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 500;
     }
 
     .toggle-row small {
       display: block;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
       margin-top: 2px;
     }
 
     .toggle-switch {
       position: relative;
-      width: 44px;
-      height: 24px;
+      width: 46px;
+      height: 26px;
       flex-shrink: 0;
     }
 
@@ -677,18 +756,18 @@
     .toggle-slider {
       position: absolute;
       inset: 0;
-      background: rgba(148, 163, 184, 0.35);
       border-radius: 999px;
+      background: rgba(148, 163, 184, 0.34);
       transition: background 0.2s ease;
     }
 
     .toggle-slider::before {
       content: "";
       position: absolute;
-      width: 18px;
-      height: 18px;
       left: 3px;
       top: 3px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       background: #ffffff;
       transition: transform 0.2s ease;
@@ -702,99 +781,86 @@
       transform: translateX(20px);
     }
 
-    /* Toast Notification */
+    /* ==========================================================================
+       SUBTLE STATUS TOAST
+       ========================================================================== */
     .toast {
       position: fixed;
       left: 50%;
       bottom: 24px;
-      transform: translateX(-50%) translateY(20px);
-      z-index: 60;
+      transform: translate(-50%, 16px);
+      z-index: 50;
       padding: 10px 18px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(13, 20, 38, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #f8fafc;
-      font-size: 0.9rem;
+      color: var(--text-primary);
+      font-size: 0.88rem;
       font-weight: 500;
+      text-align: center;
+      max-width: 90vw;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.22s ease, transform 0.22s ease;
     }
 
     .toast.show {
       opacity: 1;
-      transform: translateX(-50%) translateY(0);
+      transform: translate(-50%, 0);
     }
 
-    @media (max-width: 640px) {
-      .top-bar { padding: 8px 12px; }
-      .icon-btn span.btn-text { display: none; }
-      .playfield-wrap { padding: 8px 12px 20px 12px; }
-      .prism-grid.layout-4 { --tile-gap: 14px; }
-      .prism-grid.layout-6 { --tile-gap: 12px; }
-      .prism-grid.layout-15 { --tile-gap: 8px; }
+    @media (max-width: 600px) {
+      .top-bar {
+        padding: 8px 12px;
+      }
+      .icon-btn {
+        padding: 0 10px;
+      }
+      .icon-btn .btn-text {
+        display: none;
+      }
+      .playfield-wrap {
+        padding: 8px 12px 18px 12px;
+      }
     }
   </style>
 </head>
 <body>
-  <!-- Ambient Light Ripples & Floating Particles Canvas -->
+  <!-- Ambient Light & Ripple Effects Layer -->
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
 
-  <!-- Welcoming Audio Unlock Overlay -->
-  <div id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-label="Start LumaPrism">
-    <button id="start-btn" class="start-btn" type="button">
-      <svg width="54" height="54" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <polygon points="32,6 58,22 50,54 14,54 6,22" fill="url(#prismGrad)" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
-        <line x1="32" y1="6" x2="32" y2="54" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
-        <line x1="6" y1="22" x2="58" y2="22" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
-        <defs>
-          <linearGradient id="prismGrad" x1="6" y1="6" x2="58" y2="54" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#34d399"/>
-            <stop offset="50%" stop-color="#38bdf8"/>
-            <stop offset="100%" stop-color="#818cf8"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <div class="start-title">LumaPrism</div>
-      <div class="start-sub">Tap, Gaze, or Press Space to Start Music</div>
-      <div class="start-dwell-bar"><div id="start-dwell-fill" class="start-dwell-fill"></div></div>
-    </button>
-  </div>
-
-  <!-- Main Application Shell -->
+  <!-- Main Accessible Musical Workspace -->
   <div class="app-shell">
     <header class="top-bar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
-            <polygon points="32,6 58,22 50,54 14,54 6,22" fill="url(#miniPrism)" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
             <defs>
-              <linearGradient id="miniPrism" x1="6" y1="6" x2="58" y2="54" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#34d399"/>
-                <stop offset="100%" stop-color="#38bdf8"/>
+              <linearGradient id="prismGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#34d399" />
+                <stop offset="50%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#a78bfa" />
               </linearGradient>
             </defs>
+            <polygon points="14,2 26,23 2,23" fill="url(#prismGrad)" fill-opacity="0.28" stroke="url(#prismGrad)" stroke-width="2.2" stroke-linejoin="round" />
+            <line x1="14" y1="2" x2="14" y2="23" stroke="rgba(255,255,255,0.45)" stroke-width="1.3" />
           </svg>
         </div>
         <span>LumaPrism</span>
       </div>
 
       <div class="top-controls">
-        <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle Mute">
-          <svg id="mute-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="mute-btn" class="icon-btn" type="button" aria-pressed="false" aria-label="Mute or Unmute Sound">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
-          <svg id="mute-icon-off" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-          <span class="btn-text" id="mute-label">Sound On</span>
+          <span id="mute-label" class="btn-text">Sound</span>
         </button>
 
-        <button id="fullscreen-btn" class="icon-btn" type="button" aria-label="Toggle Fullscreen">
+        <button id="fullscreen-btn" class="icon-btn" type="button" aria-label="Toggle Fullscreen or Focus View">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="15 3 21 3 21 9"></polyline>
             <polyline points="9 21 3 21 3 15"></polyline>
@@ -804,25 +870,52 @@
           <span class="btn-text">Fullscreen</span>
         </button>
 
-        <button id="setup-btn" class="icon-btn" type="button" aria-label="Open Setup">
+        <button id="setup-btn" class="icon-btn" type="button" aria-label="Open Supporter Setup" style="overflow: hidden;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
           <span class="btn-text">Setup</span>
-          <div id="setup-hold-bar" class="hold-progress-bar"></div>
+          <span id="setup-hold-bar" class="hold-progress-bar"></span>
         </button>
       </div>
     </header>
 
-    <!-- Main Prism Pad Playfield -->
-    <main class="playfield-wrap" id="playfield-wrap">
-      <div id="prism-grid" class="prism-grid layout-6" role="application" aria-label="LumaPrism Musical Pads"></div>
+    <main id="playfield-wrap" class="playfield-wrap">
+      <div id="prism-grid" class="prism-grid layout-6" role="group" aria-label="Musical Prism Pads"></div>
     </main>
+  </div>
+
+  <!-- Welcome / Audio Unlock Overlay -->
+  <div id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="start-card">
+      <div class="start-logo" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="38" height="38" fill="none">
+          <polygon points="18,4 33,30 3,30" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" />
+          <line x1="18" y1="4" x2="18" y2="30" stroke="rgba(255,255,255,0.55)" stroke-width="1.5" />
+        </svg>
+      </div>
+      <h1 id="start-title">LumaPrism</h1>
+      <p>Every light pad plays warm, harmonious music—built for touch, eye gaze, and switch play.</p>
+      <button id="start-btn" class="start-btn" type="button">
+        <span id="start-dwell-fill" class="start-dwell-fill"></span>
+        <span>Start Playing</span>
+      </button>
+      <div class="start-hint">Tap, press Space / Enter, or look at the button to begin</div>
+    </div>
   </div>
 
   <!-- Rest / Pause Banner & Corner Button -->
   <div class="paused-banner" aria-live="polite">Resting — Select "Resume" to Play</div>
+  <button id="exit-focus-btn" class="exit-focus-btn" type="button" aria-label="Exit Focus Fullscreen">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="4 14 10 14 10 20"></polyline>
+      <polyline points="20 10 14 10 14 4"></polyline>
+      <line x1="14" y1="10" x2="21" y2="3"></line>
+      <line x1="3" y1="21" x2="10" y2="14"></line>
+    </svg>
+    <span>Show Bar</span>
+  </button>
   <button id="rest-btn" class="rest-btn" type="button" aria-pressed="false">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="6" y="4" width="4" height="16"></rect>
@@ -1103,9 +1196,16 @@
       let currentTiles = [];
 
       // Detect iPad / iOS / touch tablets for targeted low-latency tuning
-      const isIPadOrMobile = (
-        /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
+      const isIOSorIPadOS = (
+        /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      );
+      const isIPadOrMobile = (
+        isIOSorIPadOS || /Android/i.test(navigator.userAgent)
+      );
+      const isStandalonePWA = (
+        window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
       );
 
       function loadSettings() {
@@ -2097,6 +2197,12 @@
       function unlockAndStart() {
         initAudio();
         startOverlay.classList.add('hidden');
+        // Fully remove hidden overlay from layout so iPadOS Safari never tints edges from it
+        setTimeout(() => {
+          if (startOverlay.classList.contains('hidden')) {
+            startOverlay.style.display = 'none';
+          }
+        }, 480);
         restartScannerIfNeeded();
       }
 
@@ -2119,41 +2225,63 @@
         }
         startDwellRaf = requestAnimationFrame(tick);
       });
+
       startBtn.addEventListener('pointerleave', () => {
         cancelAnimationFrame(startDwellRaf);
         startDwellFill.style.width = '0%';
       });
 
       /* ------------------------------------------------------------------------
-         12. TOP BAR, REST/PAUSE & LOCKED SETUP DRAWER
+         12. TOP BAR CONTROLS (MUTE, FULLSCREEN / FOCUS, REST, SETUP DRAWER)
          ------------------------------------------------------------------------ */
       const muteBtn = document.getElementById('mute-btn');
-      const muteIconOn = document.getElementById('mute-icon-on');
-      const muteIconOff = document.getElementById('mute-icon-off');
       const muteLabel = document.getElementById('mute-label');
 
       muteBtn.addEventListener('click', () => {
         isMuted = !isMuted;
         muteBtn.classList.toggle('muted', isMuted);
-        muteIconOn.style.display = isMuted ? 'none' : 'block';
-        muteIconOff.style.display = isMuted ? 'block' : 'none';
-        muteLabel.textContent = isMuted ? 'Muted' : 'Sound On';
+        muteBtn.setAttribute('aria-pressed', String(isMuted));
+        if (muteLabel) muteLabel.textContent = isMuted ? 'Muted' : 'Sound';
         updateMasterVolume();
       });
 
+      const exitFocusBtn = document.getElementById('exit-focus-btn');
+
+      function setFocusMode(enabled, notify = true) {
+        document.body.classList.toggle('focus-mode', enabled);
+        resizeCanvas();
+        if (enabled && notify) {
+          if (isIOSorIPadOS && !isStandalonePWA) {
+            showToast('Focus view on — tip: Safari Share → Add to Home Screen for true borderless mode');
+          } else {
+            showToast('Focus view on — tap "Show Bar" to reveal controls');
+          }
+        }
+      }
+
+      exitFocusBtn.addEventListener('click', () => setFocusMode(false, false));
+
       document.getElementById('fullscreen-btn').addEventListener('click', async () => {
+        // On iPad/iOS Safari, WebKit's native Fullscreen API triggers the un-suppressible
+        // "It looks like you're typing in full screen" anti-phishing alert when tapping pads.
+        // Use clean Focus Mode instead on iPadOS/iOS.
+        if (isIOSorIPadOS) {
+          setFocusMode(!document.body.classList.contains('focus-mode'));
+          return;
+        }
+
         try {
           const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
           if (!isFs) {
             if (document.fullscreenEnabled === false) {
-              showToast('Fullscreen is disabled in this preview window');
+              setFocusMode(!document.body.classList.contains('focus-mode'));
               return;
             }
             const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
             if (req) {
               await Promise.resolve(req.call(document.documentElement));
             } else {
-              showToast('Fullscreen is not supported in this browser');
+              setFocusMode(!document.body.classList.contains('focus-mode'));
             }
           } else {
             const exit = document.exitFullscreen || document.webkitExitFullscreen;
@@ -2162,7 +2290,8 @@
             }
           }
         } catch (e) {
-          showToast('Fullscreen is restricted in this preview window');
+          // Gracefully fall back to Focus Mode if Fullscreen API is restricted
+          setFocusMode(!document.body.classList.contains('focus-mode'));
         }
       });
 
