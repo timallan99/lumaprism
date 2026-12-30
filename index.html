@@ -1102,6 +1102,12 @@
       let scanTimer = null;
       let currentTiles = [];
 
+      // Detect iPad / iOS / touch tablets for targeted low-latency tuning
+      const isIPadOrMobile = (
+        /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      );
+
       function loadSettings() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -1128,6 +1134,7 @@
       let masterFilter = null;
       let masterGain = null;
       let droneNodes = null;
+      let keepAliveNode = null;
 
       function createReverbImpulse(ctx, duration, decay) {
         const rate = ctx.sampleRate;
@@ -1158,10 +1165,25 @@
           return;
         }
 
-        audioCtx = new AudioContextClass();
+        // Request lowest-latency interactive audio buffer size (crucial on iPadOS)
+        try {
+          audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
+        } catch (e) {
+          audioCtx = new AudioContextClass();
+        }
+
         if (audioCtx.state === 'suspended') {
           audioCtx.resume().catch(() => {});
         }
+
+        // Unlock iOS/iPadOS Safari audio hardware immediately with a 1-sample silent buffer
+        try {
+          const unlockBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+          const unlockSrc = audioCtx.createBufferSource();
+          unlockSrc.buffer = unlockBuf;
+          unlockSrc.connect(audioCtx.destination);
+          unlockSrc.start(0);
+        } catch (e) { /* ignore unlock edge cases */ }
 
         // Master input -> Warmth Lowpass Filter
         masterInput = audioCtx.createGain();
@@ -1188,11 +1210,12 @@
         const dryGain = audioCtx.createGain();
         dryGain.gain.value = 0.68;
 
-        // Algorithmic Stereo Reverb (2.8s lush tail)
+        // Algorithmic Stereo Reverb (shorter, lighter impulse on iPad to prevent render lag)
         const convolver = audioCtx.createConvolver();
-        convolver.buffer = createReverbImpulse(audioCtx, 2.8, 2.6);
+        const reverbDuration = isIPadOrMobile ? 1.7 : 2.6;
+        convolver.buffer = createReverbImpulse(audioCtx, reverbDuration, 2.5);
         const reverbWet = audioCtx.createGain();
-        reverbWet.gain.value = 0.46;
+        reverbWet.gain.value = 0.44;
 
         // Soft Stereo Delay
         const delayL = audioCtx.createDelay(1.0);
@@ -1238,6 +1261,19 @@
         // Output stage
         compressor.connect(masterGain);
         masterGain.connect(audioCtx.destination);
+
+        // iPadOS CoreAudio keep-alive: keeps audio hardware awake between taps
+        // so there is no 150-300ms wake-up delay after brief silences
+        try {
+          const silentOsc = audioCtx.createOscillator();
+          const silentGain = audioCtx.createGain();
+          silentOsc.frequency.value = 20;
+          silentGain.gain.value = 0.00001; // Completely inaudible
+          silentOsc.connect(silentGain);
+          silentGain.connect(audioCtx.destination);
+          silentOsc.start();
+          keepAliveNode = { osc: silentOsc, gain: silentGain };
+        } catch (e) { /* ignore */ }
 
         isAudioReady = true;
         updateMasterVolume();
@@ -1330,36 +1366,49 @@
       /* ------------------------------------------------------------------------
          5. FIVE SELECTABLE INSTRUMENT VOICES
          ------------------------------------------------------------------------ */
+      function cleanupNodesOnEnd(lastOsc, nodesToDisconnect) {
+        lastOsc.onended = () => {
+          nodesToDisconnect.forEach(n => {
+            try { n.disconnect(); } catch (e) { /* ignore */ }
+          });
+        };
+      }
+
       function playNote(freq, startTime, velocity = 0.22, durationScale = 1.0) {
         if (!audioCtx || !masterInput) return;
         const voice = settings.voice;
         const now = Math.max(audioCtx.currentTime, startTime);
 
         if (voice === 'pad') {
-          // Dream Pad: detuned sine + triangle, slow attack (0.25s), gentle LP sweep, long lush release (2.2s)
+          // Dream Pad: responsive soft bloom + lush swell, fewer oscillators on iPad for zero lag
           const env = audioCtx.createGain();
           const filter = audioCtx.createBiquadFilter();
           filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(520, now);
-          filter.frequency.exponentialRampToValueAtTime(1900, now + 0.65);
-          filter.frequency.exponentialRampToValueAtTime(750, now + 2.6 * durationScale);
+          filter.frequency.setValueAtTime(640, now);
+          filter.frequency.exponentialRampToValueAtTime(1900, now + 0.55);
+          filter.frequency.exponentialRampToValueAtTime(750, now + 2.4 * durationScale);
 
-          const o1 = createOsc(audioCtx, 'sine', freq);
-          const o2 = createOsc(audioCtx, 'triangle', freq * 1.0035);
-          const o3 = createOsc(audioCtx, 'sine', freq * 0.9965);
+          const oscs = [
+            createOsc(audioCtx, 'sine', freq),
+            createOsc(audioCtx, 'triangle', freq * 1.0035)
+          ];
+          if (!isIPadOrMobile) {
+            oscs.push(createOsc(audioCtx, 'sine', freq * 0.9965));
+          }
 
           env.gain.setValueAtTime(0.0001, now);
-          env.gain.linearRampToValueAtTime(velocity * 0.55, now + 0.25);
-          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.55 * durationScale);
+          // Immediate gentle initial bloom (28ms) so touch feels instant, then lush swell
+          env.gain.linearRampToValueAtTime(velocity * 0.24, now + 0.028);
+          env.gain.linearRampToValueAtTime(velocity * 0.58, now + 0.22);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.45 * durationScale);
 
-          o1.connect(filter);
-          o2.connect(filter);
-          o3.connect(filter);
+          oscs.forEach(o => o.connect(filter));
           filter.connect(env);
           env.connect(masterInput);
 
-          const stopAt = now + 2.7 * durationScale;
-          [o1, o2, o3].forEach(o => { o.start(now); o.stop(stopAt); });
+          const stopAt = now + 2.55 * durationScale;
+          oscs.forEach(o => { o.start(now); o.stop(stopAt); });
+          cleanupNodesOnEnd(oscs[0], [...oscs, filter, env]);
 
         } else if (voice === 'harp') {
           // Celestial Harp: plucked harmonic sine + triangle blend, crisp soft attack, warm overtone shimmer
@@ -1370,21 +1419,22 @@
           const o2 = createOsc(audioCtx, 'sine', freq * 2);
 
           env.gain.setValueAtTime(0.0001, now);
-          env.gain.linearRampToValueAtTime(velocity * 0.85, now + 0.014);
-          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.3 * durationScale);
+          env.gain.linearRampToValueAtTime(velocity * 0.85, now + 0.012);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.2 * durationScale);
 
           shimmerEnv.gain.setValueAtTime(0.0001, now);
-          shimmerEnv.gain.linearRampToValueAtTime(velocity * 0.24, now + 0.012);
-          shimmerEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.75 * durationScale);
+          shimmerEnv.gain.linearRampToValueAtTime(velocity * 0.24, now + 0.01);
+          shimmerEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.72 * durationScale);
 
           o1.connect(env);
           o2.connect(shimmerEnv);
           env.connect(masterInput);
           shimmerEnv.connect(masterInput);
 
-          const stopAt = now + 2.45 * durationScale;
+          const stopAt = now + 2.35 * durationScale;
           o1.start(now); o1.stop(stopAt);
-          o2.start(now); o2.stop(now + 0.85 * durationScale);
+          o2.start(now); o2.stop(now + 0.8 * durationScale);
+          cleanupNodesOnEnd(o1, [o1, o2, env, shimmerEnv]);
 
         } else if (voice === 'epiano') {
           // Warm Electric Piano: Rhodes-style fundamental sine + soft bell tine harmonic at 3x/4x
@@ -1396,12 +1446,12 @@
           const oTine2 = createOsc(audioCtx, 'sine', freq * 4);
 
           bodyEnv.gain.setValueAtTime(0.0001, now);
-          bodyEnv.gain.linearRampToValueAtTime(velocity * 0.82, now + 0.018);
-          bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 2.2 * durationScale);
+          bodyEnv.gain.linearRampToValueAtTime(velocity * 0.82, now + 0.014);
+          bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 2.1 * durationScale);
 
           tineEnv.gain.setValueAtTime(0.0001, now);
-          tineEnv.gain.linearRampToValueAtTime(velocity * 0.14, now + 0.008);
-          tineEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+          tineEnv.gain.linearRampToValueAtTime(velocity * 0.14, now + 0.007);
+          tineEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
 
           oBody.connect(bodyEnv);
           oTine1.connect(tineEnv);
@@ -1409,35 +1459,40 @@
           bodyEnv.connect(masterInput);
           tineEnv.connect(masterInput);
 
-          oBody.start(now); oBody.stop(now + 2.35 * durationScale);
-          oTine1.start(now); oTine1.stop(now + 0.35);
-          oTine2.start(now); oTine2.stop(now + 0.35);
+          oBody.start(now); oBody.stop(now + 2.25 * durationScale);
+          oTine1.start(now); oTine1.stop(now + 0.32);
+          oTine2.start(now); oTine2.stop(now + 0.32);
+          cleanupNodesOnEnd(oBody, [oBody, oTine1, oTine2, bodyEnv, tineEnv]);
 
         } else if (voice === 'strings') {
-          // Soft Strings: bowed ensemble detuned sawtooth + triangle heavily filtered (800-1400Hz)
+          // Soft Strings: bowed ensemble detuned sawtooth + triangle heavily filtered
           const env = audioCtx.createGain();
           const filter = audioCtx.createBiquadFilter();
           filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(850, now);
-          filter.frequency.linearRampToValueAtTime(1350, now + 0.7);
-          filter.frequency.linearRampToValueAtTime(800, now + 2.4 * durationScale);
+          filter.frequency.setValueAtTime(880, now);
+          filter.frequency.linearRampToValueAtTime(1350, now + 0.6);
+          filter.frequency.linearRampToValueAtTime(800, now + 2.3 * durationScale);
 
-          const o1 = createOsc(audioCtx, 'sawtooth', freq * 0.996);
-          const o2 = createOsc(audioCtx, 'sawtooth', freq * 1.004);
-          const o3 = createOsc(audioCtx, 'triangle', freq);
+          const oscs = [
+            createOsc(audioCtx, 'sawtooth', freq * 0.996),
+            createOsc(audioCtx, 'triangle', freq)
+          ];
+          if (!isIPadOrMobile) {
+            oscs.push(createOsc(audioCtx, 'sawtooth', freq * 1.004));
+          }
 
           env.gain.setValueAtTime(0.0001, now);
-          env.gain.linearRampToValueAtTime(velocity * 0.36, now + 0.35);
-          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.5 * durationScale);
+          env.gain.linearRampToValueAtTime(velocity * 0.18, now + 0.035);
+          env.gain.linearRampToValueAtTime(velocity * 0.38, now + 0.28);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.4 * durationScale);
 
-          o1.connect(filter);
-          o2.connect(filter);
-          o3.connect(filter);
+          oscs.forEach(o => o.connect(filter));
           filter.connect(env);
           env.connect(masterInput);
 
-          const stopAt = now + 2.65 * durationScale;
-          [o1, o2, o3].forEach(o => { o.start(now); o.stop(stopAt); });
+          const stopAt = now + 2.55 * durationScale;
+          oscs.forEach(o => { o.start(now); o.stop(stopAt); });
+          cleanupNodesOnEnd(oscs[0], [...oscs, filter, env]);
 
         } else if (voice === 'marimba') {
           // Crystal Marimba: woody pure sine + gentle octave/4x harmonic tap
@@ -1448,7 +1503,7 @@
           const o2 = createOsc(audioCtx, 'sine', freq * 4);
 
           env.gain.setValueAtTime(0.0001, now);
-          env.gain.linearRampToValueAtTime(velocity * 0.95, now + 0.008);
+          env.gain.linearRampToValueAtTime(velocity * 0.95, now + 0.007);
           env.gain.exponentialRampToValueAtTime(0.0001, now + 0.95 * durationScale);
 
           tapEnv.gain.setValueAtTime(0.0001, now);
@@ -1462,6 +1517,7 @@
 
           o1.start(now); o1.stop(now + 1.05 * durationScale);
           o2.start(now); o2.stop(now + 0.16);
+          cleanupNodesOnEnd(o1, [o1, o2, env, tapEnv]);
         }
       }
 
@@ -1483,7 +1539,7 @@
       }
 
       /* ------------------------------------------------------------------------
-         6. PLAY CHORD ENGINE (CHORD / STRUM / FLOATING ARP + INVERSIONS)
+         6. CHORD, STRUM & FLOATING ARP TRIGGER ENGINE
          ------------------------------------------------------------------------ */
       function clearArpTimers() {
         activeArpTimers.forEach(id => clearTimeout(id));
@@ -1491,80 +1547,68 @@
       }
 
       function triggerTileAudio(tileData) {
-        if (!isAudioReady) initAudio();
+        if (!audioCtx) {
+          initAudio();
+        }
         if (!audioCtx) return;
         if (audioCtx.state === 'suspended') {
           audioCtx.resume().catch(() => {});
         }
 
-        clearArpTimers();
-
         const now = audioCtx.currentTime;
+        const shift = tileData.register === 'low' ? -12 : tileData.register === 'high' ? 12 : 0;
+        const bassNote = tileData.register === 'low'
+          ? (tileData.bass - 12 >= 36 ? tileData.bass - 12 : tileData.bass)
+          : tileData.bass + shift;
+        const voicing = [bassNote, ...tileData.notes.map(n => n + shift)];
         const style = settings.playStyle;
-        const register = tileData.register || 'mid'; // 'low' | 'mid' | 'high'
-
-        // Build voicing based on SoundPrism horizontal register
-        let bassMidi = tileData.bass;
-        let chordMidis = [...tileData.notes];
-
-        if (register === 'low') {
-          bassMidi = tileData.bass;
-          chordMidis = tileData.notes.map(n => n - 12);
-        } else if (register === 'high') {
-          // Sparkling high inversion + top melody chime
-          chordMidis = [
-            tileData.notes[1],
-            tileData.notes[2],
-            tileData.notes[3],
-            tileData.notes[0] + 12,
-            tileData.notes[2] + 12
-          ];
-        }
 
         if (style === 'chord') {
-          // Lush Chord: warm root bass + full harmonic voicing smoothly
-          playNote(midiToFreq(bassMidi), now, 0.24, 1.15);
-          chordMidis.forEach((m, idx) => {
-            playNote(midiToFreq(m), now + idx * 0.012, 0.19, 1.0);
+          // Lush Chord: all notes bloom together with tiny warm spread
+          voicing.forEach((midi, idx) => {
+            const vel = idx === 0 ? 0.23 : 0.19;
+            playNote(midiToFreq(midi), now + idx * 0.01, vel, 1.15);
           });
         } else if (style === 'strum') {
-          // Gentle Strum: rolls chord upward softly (45-65ms stagger)
-          playNote(midiToFreq(bassMidi), now, 0.24, 1.2);
-          chordMidis.forEach((m, idx) => {
-            playNote(midiToFreq(m), now + 0.05 + idx * 0.058, 0.20, 1.05);
+          // Gentle Strum: rolling upward harp/piano sweep
+          voicing.forEach((midi, idx) => {
+            const vel = idx === 0 ? 0.24 : 0.21;
+            playNote(midiToFreq(midi), now + idx * 0.065, vel, 1.1);
           });
         } else if (style === 'arp') {
-          // Floating Arp: musical 5-note rising/falling arpeggio from a single activation
-          playNote(midiToFreq(bassMidi), now, 0.22, 1.4);
-          const pattern = [
-            chordMidis[0],
-            chordMidis[1],
-            chordMidis[2],
-            chordMidis[3] || chordMidis[0] + 12,
-            chordMidis[1] + 12
-          ];
-          const stepMs = 210;
-          pattern.forEach((m, idx) => {
-            const id = setTimeout(() => {
-              if (!isPaused && audioCtx) {
-                playNote(midiToFreq(m), audioCtx.currentTime, 0.21, 0.9);
-              }
-            }, idx * stepMs);
-            activeArpTimers.push(id);
+          // Floating Arp: gentle automatic melodic phrase
+          clearArpTimers();
+          const pattern = [0, 1, 2, 3, 4, 3, 2, 1];
+          pattern.forEach((noteIdx, step) => {
+            const midi = voicing[noteIdx % voicing.length];
+            const vel = step === 0 ? 0.25 : 0.2;
+            if (step === 0) {
+              // Play first note immediately with zero scheduling lag
+              playNote(midiToFreq(midi), now, vel, 0.95);
+            } else {
+              const timerId = setTimeout(() => {
+                if (!isPaused && audioCtx) {
+                  playNote(midiToFreq(midi), audioCtx.currentTime, vel, 0.9);
+                }
+              }, step * 215);
+              activeArpTimers.push(timerId);
+            }
           });
         }
       }
 
       /* ------------------------------------------------------------------------
-         7. AMBIENT CANVAS VISUALS (SOFT LIGHT RIPPLES & FLOATING PARTICLES)
+         7. AMBIENT CANVAS VISUALS (ON-DEMAND LOOP — ZERO IDLE GPU LOAD ON IPAD)
          ------------------------------------------------------------------------ */
       const fxCanvas = document.getElementById('fx-canvas');
       const fxCtx = fxCanvas.getContext('2d');
       let ripples = [];
       let particles = [];
+      let canvasRafId = null;
 
       function resizeCanvas() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        // Use 1x DPR on iPad/mobile for 4x lower pixel fill cost on Retina displays
+        const dpr = isIPadOrMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         fxCanvas.width = window.innerWidth * dpr;
         fxCanvas.height = window.innerHeight * dpr;
         fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1573,10 +1617,17 @@
       window.addEventListener('resize', resizeCanvas);
       resizeCanvas();
 
+      function startCanvasLoop() {
+        if (!canvasRafId) {
+          canvasRafId = requestAnimationFrame(animateCanvas);
+        }
+      }
+
       function spawnVisualBurst(x, y, rgb) {
         if (settings.calmVisuals) return;
         ripples.push({ x, y, r: 18, maxR: Math.max(window.innerWidth, window.innerHeight) * 0.36, alpha: 0.48, rgb });
-        for (let i = 0; i < 14; i++) {
+        const particleCount = isIPadOrMobile ? 8 : 14;
+        for (let i = 0; i < particleCount; i++) {
           const angle = Math.random() * Math.PI * 2;
           const speed = 0.6 + Math.random() * 1.8;
           particles.push({
@@ -1589,9 +1640,11 @@
             rgb
           });
         }
+        startCanvasLoop();
       }
 
       function animateCanvas() {
+        canvasRafId = null;
         fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
         if (!settings.calmVisuals) {
@@ -1624,8 +1677,14 @@
             fxCtx.fillStyle = `rgba(${p.rgb}, ${p.alpha})`;
             fxCtx.fill();
           }
+
+          if (ripples.length > 0 || particles.length > 0) {
+            canvasRafId = requestAnimationFrame(animateCanvas);
+          }
+        } else {
+          ripples = [];
+          particles = [];
         }
-        requestAnimationFrame(animateCanvas);
       }
 
       /* ------------------------------------------------------------------------
@@ -1738,46 +1797,100 @@
       function activateTile(tileObj, clientX, clientY) {
         if (isPaused) return;
         const now = performance.now();
-        // Prevent rapid double-triggers
-        if (now - tileObj.lastPlayedAt < 180) return;
+        // Prevent rapid double-triggers on the same tile
+        if (now - tileObj.lastPlayedAt < 140) return;
         tileObj.lastPlayedAt = now;
 
+        // 1. Trigger audio FIRST before any DOM/layout reads for minimum latency
         triggerTileAudio(tileObj.data);
 
-        // Visual feedback
+        // 2. Schedule visual feedback immediately after audio dispatch
         tileObj.el.classList.add('is-playing');
         clearTimeout(tileObj.glowTimeout);
         tileObj.glowTimeout = setTimeout(() => {
           tileObj.el.classList.remove('is-playing');
         }, 520);
 
-        const rect = tileObj.el.getBoundingClientRect();
-        const cx = typeof clientX === 'number' ? clientX : rect.left + rect.width / 2;
-        const cy = typeof clientY === 'number' ? clientY : rect.top + rect.height / 2;
+        requestAnimationFrame(() => {
+          const rect = tileObj.el.getBoundingClientRect();
+          const cx = typeof clientX === 'number' ? clientX : rect.left + rect.width / 2;
+          const cy = typeof clientY === 'number' ? clientY : rect.top + rect.height / 2;
 
-        if (!settings.calmVisuals) {
-          const ripple = document.createElement('div');
-          ripple.className = 'tile-ripple';
-          ripple.style.left = `${cx - rect.left}px`;
-          ripple.style.top = `${cy - rect.top}px`;
-          tileObj.el.appendChild(ripple);
-          setTimeout(() => ripple.remove(), 860);
-        }
+          if (!settings.calmVisuals) {
+            const ripple = document.createElement('div');
+            ripple.className = 'tile-ripple';
+            ripple.style.left = `${cx - rect.left}px`;
+            ripple.style.top = `${cy - rect.top}px`;
+            tileObj.el.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 860);
+          }
 
-        spawnVisualBurst(cx, cy, tileObj.data.rgb);
+          spawnVisualBurst(cx, cy, tileObj.data.rgb);
+        });
       }
 
       /* ------------------------------------------------------------------------
          9. ACCESSIBILITY INPUT HANDLERS (TOUCH/GLIDE, EYE GAZE, 1 & 2 SWITCH)
          ------------------------------------------------------------------------ */
       let activePointerGlideTile = null;
+      let lastTouchTimestamp = 0;
+      const activeTouches = new Map();
+
+      // Direct zero-delay Touch & Multi-Touch Glide handler for iPad / tablets
+      prismGrid.addEventListener('touchstart', (e) => {
+        if (settings.accessMode !== 'touch' || isPaused) return;
+        e.preventDefault();
+        lastTouchTimestamp = performance.now();
+
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          const tileEl = touch.target && touch.target.closest ? touch.target.closest('.prism-tile') : null;
+          if (tileEl) {
+            const idx = Number(tileEl.dataset.index);
+            const tileObj = currentTiles[idx];
+            if (tileObj) {
+              activeTouches.set(touch.identifier, tileObj);
+              activateTile(tileObj, touch.clientX, touch.clientY);
+            }
+          }
+        }
+      }, { passive: false });
+
+      prismGrid.addEventListener('touchmove', (e) => {
+        if (settings.accessMode !== 'touch' || isPaused) return;
+        e.preventDefault();
+        lastTouchTimestamp = performance.now();
+
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
+          const tileEl = hitEl ? hitEl.closest('.prism-tile') : null;
+          if (tileEl) {
+            const idx = Number(tileEl.dataset.index);
+            const nextTile = currentTiles[idx];
+            if (nextTile && activeTouches.get(touch.identifier) !== nextTile) {
+              activeTouches.set(touch.identifier, nextTile);
+              activateTile(nextTile, touch.clientX, touch.clientY);
+            }
+          }
+        }
+      }, { passive: false });
+
+      function clearEndedTouches(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          activeTouches.delete(e.changedTouches[i].identifier);
+        }
+      }
+      prismGrid.addEventListener('touchend', clearEndedTouches, { passive: true });
+      prismGrid.addEventListener('touchcancel', clearEndedTouches, { passive: true });
 
       function attachTileEvents(tileObj) {
         const el = tileObj.el;
 
-        // Touch & Glide (Pointer Down)
+        // Mouse / Pen Touch & Glide (touch is handled directly by touchstart above)
         el.addEventListener('pointerdown', (e) => {
           if (settings.accessMode === 'touch') {
+            if (e.pointerType === 'touch' || performance.now() - lastTouchTimestamp < 500) return;
             e.preventDefault();
             activePointerGlideTile = tileObj;
             activateTile(tileObj, e.clientX, e.clientY);
@@ -1809,10 +1922,10 @@
           }
         });
       }
-
-      // Smooth Touch & Glide across tiles while dragging finger or mouse
+      // Smooth Touch & Glide across tiles while dragging mouse
       prismGrid.addEventListener('pointermove', (e) => {
         if (settings.accessMode !== 'touch' || !activePointerGlideTile || isPaused) return;
+        if (e.pointerType === 'touch' || performance.now() - lastTouchTimestamp < 500) return;
         const hitEl = document.elementFromPoint(e.clientX, e.clientY);
         const tileEl = hitEl ? hitEl.closest('.prism-tile') : null;
         if (tileEl) {
@@ -1927,25 +2040,47 @@
         if (isDrawerOpen() || isPaused) return;
 
         if (settings.accessMode === 'switch-1') {
-          if (e.code === 'Space' || e.code === 'Enter') {
+          if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Digit1') {
             e.preventDefault();
             if (currentTiles[scanIndex]) activateTile(currentTiles[scanIndex]);
           }
         } else if (settings.accessMode === 'switch-2') {
-          if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'Tab') {
+          if (e.code === 'Space' || e.code === 'Tab' || e.code === 'ArrowRight' || e.code === 'ArrowDown' || e.code === 'Digit1') {
             e.preventDefault();
-            scanIndex = (scanIndex + 1) % currentTiles.length;
-            updateScanHighlight();
-            playScanTick();
-          } else if (e.code === 'Enter') {
+            if (currentTiles.length > 0) {
+              scanIndex = (scanIndex + 1) % currentTiles.length;
+              updateScanHighlight();
+              playScanTick();
+            }
+          } else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            if (currentTiles.length > 0) {
+              scanIndex = (scanIndex - 1 + currentTiles.length) % currentTiles.length;
+              updateScanHighlight();
+              playScanTick();
+            }
+          } else if (e.code === 'Enter' || e.code === 'Digit2') {
             e.preventDefault();
             if (currentTiles[scanIndex]) activateTile(currentTiles[scanIndex]);
           }
         }
       });
 
-      document.getElementById('playfield-wrap').addEventListener('click', () => {
+      const playfieldWrap = document.getElementById('playfield-wrap');
+      let lastSwitchTouchTime = 0;
+
+      playfieldWrap.addEventListener('touchstart', (e) => {
         if (isPaused || isDrawerOpen()) return;
+        if (settings.accessMode === 'switch-1' || settings.accessMode === 'switch-2') {
+          e.preventDefault();
+          lastSwitchTouchTime = performance.now();
+          if (currentTiles[scanIndex]) activateTile(currentTiles[scanIndex]);
+        }
+      }, { passive: false });
+
+      playfieldWrap.addEventListener('click', () => {
+        if (isPaused || isDrawerOpen()) return;
+        if (performance.now() - lastSwitchTouchTime < 500) return;
         if (settings.accessMode === 'switch-1' || settings.accessMode === 'switch-2') {
           if (currentTiles[scanIndex]) activateTile(currentTiles[scanIndex]);
         }
@@ -1964,6 +2099,11 @@
         startOverlay.classList.add('hidden');
         restartScannerIfNeeded();
       }
+
+      startBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        unlockAndStart();
+      }, { passive: false });
 
       startBtn.addEventListener('click', unlockAndStart);
       startBtn.addEventListener('pointerenter', () => {
@@ -2261,7 +2401,6 @@
       window.onload = function () {
         syncUIFromSettings();
         renderGrid();
-        animateCanvas();
       };
     })();
   </script>
