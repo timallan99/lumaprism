@@ -2,2255 +2,3018 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- Required for YouTube IFrame API embeds on HTTPS (prevents Error 153 on GitHub Pages) -->
-  <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Video Switcher — Big Cook, Little Cook &amp; The Lion Sleeps Tonight</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LumaPrism" />
+  <meta name="theme-color" content="#060913" />
+  <title>LumaPrism — Accessible Musical Instrument</title>
   <style>
-    /* =========================================================================
-       DESIGN TOKENS & RESET (Zero external CSS/JS dependencies)
-       ========================================================================= */
+    /* ==========================================================================
+       LUMAPRISM — CORE STYLES & DESIGN TOKENS (ZERO EXTERNAL DEPENDENCIES)
+       ========================================================================== */
     :root {
-      --bg-dark: #0b0f19;
-      --bg-card: #131a2a;
-      --bg-card-hover: #1a2338;
-      --text-primary: #f8fafc;
-      --text-muted: #94a3b8;
-      --blue: #3b82f6;
-      --blue-deep: #2563eb;
-      --blue-glow: rgba(59, 130, 246, 0.35);
-      --yellow: #facc15;
-      --yellow-deep: #eab308;
-      --yellow-glow: rgba(250, 204, 21, 0.32);
-      --green: #22c55e;
-      --red: #ef4444;
-      --ui-alpha: 0.42;
-      --radius-xl: 32px;
+      --bg-deep: #060913;
+      --bg-surface: rgba(15, 22, 38, 0.78);
+      --bg-drawer: rgba(11, 16, 29, 0.96);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(255, 255, 255, 0.38);
+      --text-primary: #f4f7fb;
+      --text-muted: #9aa8c2;
+      --accent-glow: #38bdf8;
+      --scan-yellow: #fde047;
+      --scan-white: #ffffff;
       --radius-lg: 22px;
       --radius-md: 14px;
       --radius-sm: 10px;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+      --tile-gap: 16px;
     }
 
-    *, *::before, *::after {
+    * {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     html, body {
+      margin: 0;
+      padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      background-color: var(--bg-dark);
+      background-color: #060913;
+      background-image: radial-gradient(circle at 50% 20%, #101930 0%, var(--bg-deep) 75%);
       color: var(--text-primary);
       font-family: var(--font-sans);
-      -webkit-font-smoothing: antialiased;
-      user-select: none;
+      touch-action: none;
     }
 
-    /* Hide cursor globally during unobstructed playback when staff UI is asleep */
-    body.hide-cursor,
-    body.hide-cursor * {
-      cursor: none !important;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-      border: none;
-      outline: none;
-      background: none;
-      color: inherit;
-    }
-
-    button:focus-visible {
-      outline: 2px solid #ffffff;
-      outline-offset: 2px;
-    }
-
-    /* =========================================================================
-       1. START SESSION OVERLAY (UNLOCKS UNMUTED AUTOPLAY FOR GAMEPAD)
-       ========================================================================= */
-    #startup-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: radial-gradient(circle at top, #172036 0%, var(--bg-dark) 72%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
-      text-align: center;
-    }
-
-    .startup-card {
-      max-width: 680px;
-      width: 100%;
-      background: rgba(19, 26, 42, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: var(--radius-xl);
-      padding: 2.75rem 2.25rem;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.6);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1.4rem;
-    }
-
-    .startup-title {
-      font-size: clamp(1.9rem, 4vw, 2.7rem);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-    }
-
-    .startup-desc {
-      font-size: clamp(1rem, 2vw, 1.18rem);
-      color: var(--text-muted);
-      line-height: 1.55;
-      max-width: 520px;
-    }
-
-    .btn-primary-large {
-      width: 100%;
-      max-width: 480px;
-      padding: 1.3rem 2rem;
-      font-size: clamp(1.15rem, 2.2vw, 1.4rem);
-      font-weight: 800;
-      color: #ffffff;
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-      border-radius: var(--radius-md);
-      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.45);
-      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .btn-primary-large:hover {
-      transform: translateY(-2px);
-      filter: brightness(1.08);
-      box-shadow: 0 16px 38px rgba(37, 99, 235, 0.6);
-    }
-
-    .btn-primary-large:active {
-      transform: scale(0.98);
-    }
-
-    .btn-secondary {
-      padding: 0.78rem 1.4rem;
-      font-size: 0.96rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      background: rgba(148, 163, 184, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: var(--radius-sm);
-      transition: background 0.15s ease;
-    }
-
-    .btn-secondary:hover {
-      background: rgba(148, 163, 184, 0.26);
-    }
-
-    .hw-status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.6rem 1.15rem;
-      border-radius: 999px;
-      background: rgba(11, 15, 25, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 0.92rem;
-      color: var(--text-muted);
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .hw-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: #64748b;
-      flex-shrink: 0;
-      transition: background 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .hw-dot.connected {
-      background: var(--green);
-      box-shadow: 0 0 12px rgba(34, 197, 94, 0.85);
-    }
-
-    .hw-note {
-      font-size: 0.86rem;
-      color: #64748b;
-    }
-
-    /* =========================================================================
-       2. CHOICE MENU (ZERO-CLUTTER TWO-TILE LAYOUT)
-       ========================================================================= */
-    #choice-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      background: var(--bg-dark);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: clamp(1.25rem, 3.2vw, 3rem);
-    }
-
-    .choice-grid {
+    /* Prevent white letterboxing bars in fullscreen / safe-area backdrops */
+    :fullscreen, :-webkit-full-screen {
+      background-color: #060913;
       width: 100%;
       height: 100%;
-      max-width: 1680px;
-      max-height: 86vh;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: clamp(1.5rem, 3.5vw, 3rem);
     }
 
-    @media (max-width: 768px) {
-      .choice-grid {
-        grid-template-columns: 1fr;
-        grid-template-rows: 1fr 1fr;
-        max-height: 92vh;
-      }
+    ::backdrop, ::-webkit-backdrop {
+      background-color: #060913;
     }
 
-    .choice-card {
+    /* Ambient Visual Effects Canvas */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Main App Shell */
+    .app-shell {
       position: relative;
+      z-index: 2;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--bg-card);
-      border-radius: var(--radius-xl);
-      padding: clamp(1.25rem, 2.6vw, 2.5rem);
-      cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
-      overflow: hidden;
-      text-align: center;
-    }
-
-    .choice-card.blue {
-      border: 8px solid var(--blue);
-      box-shadow: 0 0 48px var(--blue-glow), inset 0 0 28px rgba(59, 130, 246, 0.12);
-    }
-
-    .choice-card.yellow {
-      border: 8px solid var(--yellow);
-      box-shadow: 0 0 48px var(--yellow-glow), inset 0 0 28px rgba(250, 204, 21, 0.12);
-    }
-
-    .choice-card:hover {
-      transform: scale(1.015);
-      background: var(--bg-card-hover);
-    }
-
-    /* Brief tactile visual pulse on switch activation */
-    .choice-card.activated.blue {
-      transform: scale(1.03);
-      background: var(--blue-deep);
-      box-shadow: 0 0 90px rgba(59, 130, 246, 0.9);
-    }
-
-    .choice-card.activated.yellow {
-      transform: scale(1.03);
-      background: var(--yellow-deep);
-      box-shadow: 0 0 90px rgba(250, 204, 21, 0.9);
-    }
-
-    .choice-card.activated.yellow .choice-title {
-      color: #0b0f19;
-    }
-
-    .choice-header-row {
       width: 100%;
+      height: 100%;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* ==========================================================================
+       MINIMAL TOP BAR
+       ========================================================================== */
+    .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem;
-      margin-bottom: clamp(0.6rem, 1.4vw, 1.1rem);
+      padding: 10px 18px;
+      height: 58px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, rgba(6, 9, 19, 0.82) 0%, rgba(6, 9, 19, 0) 100%);
+      z-index: 10;
     }
 
-    .switch-badge {
-      display: inline-flex;
+    .brand {
+      display: flex;
       align-items: center;
-      gap: 0.45rem;
-      padding: 0.35rem 0.85rem;
-      border-radius: 999px;
-      font-size: clamp(0.8rem, 1.3vw, 1rem);
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      gap: 10px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(244, 247, 251, 0.9);
     }
 
-    .choice-card.blue .switch-badge {
-      background: rgba(59, 130, 246, 0.22);
-      color: #93c5fd;
-      border: 1px solid rgba(59, 130, 246, 0.55);
-    }
-
-    .choice-card.yellow .switch-badge {
-      background: rgba(250, 204, 21, 0.2);
-      color: #fef08a;
-      border: 1px solid rgba(250, 204, 21, 0.55);
-    }
-
-    .resume-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.32rem 0.75rem;
-      border-radius: 999px;
-      font-size: clamp(0.76rem, 1.15vw, 0.92rem);
-      font-weight: 700;
-      background: rgba(15, 23, 42, 0.85);
-      color: #cbd5e1;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .choice-thumb-wrap {
-      flex: 1;
-      width: 100%;
-      min-height: 0;
+    .brand-icon {
+      width: 24px;
+      height: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
-    .choice-thumb-frame {
-      width: 100%;
-      max-height: 100%;
-      aspect-ratio: 16 / 9;
-      border-radius: 18px;
-      overflow: hidden;
-      background: #020617;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
-      border: 2px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .choice-thumb {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .choice-title {
-      margin-top: clamp(0.75rem, 1.8vw, 1.4rem);
-      font-size: clamp(1.75rem, 3.4vw, 3rem);
-      font-weight: 900;
-      line-height: 1.12;
-      color: #ffffff;
-      letter-spacing: -0.02em;
-    }
-
-    /* =========================================================================
-       3. FULLSCREEN VIDEO PLAYER SCREEN & PROTECTIVE SHIELD
-       ========================================================================= */
-    #player-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 30;
-      width: 100vw;
-      height: 100vh;
-      background: #000000;
-    }
-
-    #yt-player-container {
-      width: 100%;
-      height: 100%;
-    }
-
-    #yt-player-container iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      pointer-events: none;
-    }
-
-    /* Transparent shield prevents stray clicks from trapping keyboard focus in YouTube */
-    #player-shield {
-      position: absolute;
-      inset: 0;
-      z-index: 35;
-      background: transparent;
-      pointer-events: auto;
-    }
-
-    /* When staff clicks "Unlock Native YT", shield lets mouse clicks pass through */
-    #player-screen.native-unlocked #player-shield {
-      pointer-events: none;
-    }
-
-    #player-screen.native-unlocked #yt-player-container iframe {
-      pointer-events: auto;
-    }
-
-    /* When staff clicks "Unlock Native YT", shield lets mouse clicks pass through */
-    #player-screen.native-unlocked #player-shield {
-      pointer-events: none;
-    }
-
-    /* Friendly YouTube Error Overlay */
-    #player-error-overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 45;
-      background: rgba(11, 15, 25, 0.96);
+    .top-controls {
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 2rem;
+      gap: 10px;
     }
 
-    .error-box {
-      max-width: 580px;
-      width: 100%;
-      background: var(--bg-card);
-      border: 2px solid var(--red);
-      border-radius: var(--radius-lg);
-      padding: 2rem;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 1.1rem;
-      align-items: center;
-    }
-
-    .error-box h2 {
-      font-size: 1.55rem;
-      color: #fca5a5;
-    }
-
-    .error-box p {
-      font-size: 1.02rem;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }
-
-    /* =========================================================================
-       4. TRANSLUCENT FLOATING STAFF CONTROL BAR (HIDDEN BY DEFAULT)
-       ========================================================================= */
-    #staff-bar {
-      position: fixed;
-      left: 50%;
-      bottom: 20px;
-      transform: translateX(-50%) translateY(14px);
-      z-index: 60;
-      width: min(94vw, 1080px);
-      padding: 0.7rem 1rem 0.75rem;
-      border-radius: 20px;
-      background: rgba(15, 23, 42, var(--ui-alpha));
-      backdrop-filter: blur(14px) saturate(140%);
-      -webkit-backdrop-filter: blur(14px) saturate(140%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
-      color: #ffffff;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-
-      /* Completely invisible & non-interactive when asleep */
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.28s ease, transform 0.28s ease;
-    }
-
-    #staff-bar.awake {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    /* Timeline row */
-    .bar-timeline-row {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      width: 100%;
-    }
-
-    .time-label {
-      font-size: 0.82rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: rgba(255, 255, 255, 0.92);
-      min-width: 54px;
-      text-align: center;
-    }
-
-    .timeline-slider {
-      flex: 1;
-      -webkit-appearance: none;
-      appearance: none;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.24);
-      cursor: pointer;
-      outline: none;
-    }
-
-    .timeline-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
-      cursor: pointer;
-      transition: transform 0.12s ease;
-    }
-
-    .timeline-slider::-webkit-slider-thumb:hover {
-      transform: scale(1.2);
-    }
-
-    .timeline-slider::-moz-range-thumb {
-      width: 16px;
-      height: 16px;
-      border: none;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
-      cursor: pointer;
-    }
-
-    /* Controls row */
-    .bar-controls-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .bar-group {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      flex-wrap: wrap;
-    }
-
-    .bar-btn {
+    .icon-btn {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.35rem;
-      height: 36px;
-      padding: 0 0.65rem;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
-      white-space: nowrap;
+      gap: 7px;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(18, 26, 46, 0.72);
+      color: var(--text-primary);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
     }
 
-    .bar-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
+    .icon-btn:hover {
+      background: rgba(30, 44, 74, 0.88);
       border-color: rgba(255, 255, 255, 0.28);
     }
 
-    .bar-btn:active {
-      transform: scale(0.95);
+    .icon-btn:active {
+      transform: scale(0.96);
     }
 
-    .bar-btn.active-state {
-      background: rgba(59, 130, 246, 0.55);
-      border-color: rgba(147, 197, 253, 0.7);
+    .icon-btn.muted {
+      color: #fca5a5;
+      border-color: rgba(252, 165, 165, 0.35);
     }
 
-    .bar-btn.quick-blue {
-      border-color: rgba(59, 130, 246, 0.65);
-      background: rgba(59, 130, 246, 0.22);
-    }
-
-    .bar-btn.quick-blue:hover {
-      background: rgba(59, 130, 246, 0.45);
-    }
-
-    .bar-btn.quick-yellow {
-      border-color: rgba(250, 204, 21, 0.65);
-      background: rgba(250, 204, 21, 0.2);
-    }
-
-    .bar-btn.quick-yellow:hover {
-      background: rgba(250, 204, 21, 0.4);
-    }
-
-    .bar-btn svg {
-      width: 17px;
-      height: 17px;
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
       flex-shrink: 0;
     }
 
-    .volume-slider {
-      width: 72px;
-      -webkit-appearance: none;
-      appearance: none;
-      height: 5px;
+    /* Hold-to-unlock progress ring on Setup button */
+    .hold-ring-wrap {
+      position: absolute;
+      inset: -4px;
+      pointer-events: none;
+      display: none;
+    }
+
+    .icon-btn.holding .hold-ring-wrap {
+      display: block;
+    }
+
+    .hold-progress-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0%;
+      background: #fde047;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.26);
-      cursor: pointer;
-      outline: none;
+      transition: none;
     }
 
-    .volume-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      background: #ffffff;
-      cursor: pointer;
-    }
-
-    .volume-slider::-moz-range-thumb {
-      width: 13px;
-      height: 13px;
-      border: none;
-      border-radius: 50%;
-      background: #ffffff;
-      cursor: pointer;
-    }
-
-    /* =========================================================================
-       CORNER STAFF PILLS (COMPLETELY INVISIBLE UNTIL MOUSE MOVEMENT)
-       ========================================================================= */
-    #choice-staff-pill {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 60;
+    /* ==========================================================================
+       PRISM PLAYFIELD & TILES
+       ========================================================================== */
+    .playfield-wrap {
+      position: relative;
+      flex: 1;
       display: flex;
       align-items: center;
-      gap: 0.4rem;
-      padding: 0.4rem 0.55rem;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, var(--ui-alpha));
-      backdrop-filter: blur(14px) saturate(140%);
-      -webkit-backdrop-filter: blur(14px) saturate(140%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.28s ease;
+      justify-content: center;
+      padding: 10px 20px 24px 20px;
+      min-height: 0;
+      width: 100%;
     }
 
-    #choice-staff-pill.awake {
+    /* Extra generous padding in Eye Gaze modes to prevent Midas touch */
+    body.mode-gaze .playfield-wrap {
+      padding: 16px 28px 34px 28px;
+    }
+
+    .prism-grid {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      max-width: 1480px;
+      gap: var(--tile-gap);
+      transition: opacity 0.25s ease;
+    }
+
+    .prism-grid.layout-4 {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      --tile-gap: 24px;
+    }
+
+    .prism-grid.layout-6 {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      --tile-gap: 20px;
+    }
+
+    .prism-grid.layout-15 {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      --tile-gap: 14px;
+    }
+
+    body.mode-gaze .prism-grid.layout-4 { --tile-gap: 36px; }
+    body.mode-gaze .prism-grid.layout-6 { --tile-gap: 28px; }
+    body.mode-gaze .prism-grid.layout-15 { --tile-gap: 20px; }
+
+    /* Individual Prism Tile */
+    .prism-tile {
+      position: relative;
+      border-radius: var(--radius-lg);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(0, 0, 0, 0.18) 100%),
+        var(--tile-bg, linear-gradient(135deg, #10b981, #047857));
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.28),
+        inset 0 -10px 24px rgba(0, 0, 0, 0.28),
+        0 8px 26px rgba(0, 0, 0, 0.42);
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.25s ease,
+                  border-color 0.2s ease,
+                  filter 0.2s ease;
+      touch-action: none;
+    }
+
+    /* Subtle glass prism facet diagonal sheen */
+    .prism-tile::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0.06) 65%, rgba(255,255,255,0) 100%);
+      pointer-events: none;
+    }
+
+    /* Minor/deeper row subtle distinction in 15-pad SoundPrism mode */
+    .prism-tile.row-minor {
+      filter: saturate(0.86) brightness(0.88);
+    }
+
+    /* Active / Glowing State */
+    .prism-tile.is-playing {
+      transform: scale(0.985);
+      filter: brightness(1.32) saturate(1.18);
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow:
+        inset 0 0 28px rgba(255, 255, 255, 0.48),
+        0 0 38px var(--tile-glow, rgba(56, 189, 248, 0.72)),
+        0 0 70px var(--tile-glow, rgba(56, 189, 248, 0.38));
+    }
+
+    /* Gentle breathing aura while a pad is continuously held */
+    .prism-tile.is-held {
+      animation: heldPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes heldPulse {
+      0%, 100% { filter: brightness(1.28) saturate(1.15); }
+      50% { filter: brightness(1.42) saturate(1.24); }
+    }
+
+    body.calm-visuals .prism-tile.is-held {
+      animation: none;
+    }
+
+    /* High Contrast Borders Mode */
+    body.high-contrast .prism-tile {
+      border: 4px solid #ffffff !important;
+    }
+
+    /* Chord Label inside Tile */
+    .tile-label {
+      font-size: clamp(1rem, 2.2vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: rgba(255, 255, 255, 0.94);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    body.show-labels .tile-label {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Register indicator dots in 15-pad SoundPrism mode */
+    .tile-register-dots {
+      position: absolute;
+      bottom: 10px;
+      display: flex;
+      gap: 5px;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+
+    .tile-register-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+    }
+
+    /* Touch Ripple inside Tile */
+    .tile-ripple {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 72%);
+      transform: translate(-50%, -50%) scale(0.4);
+      pointer-events: none;
+      animation: rippleOut 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes rippleOut {
+      0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.85; }
+      100% { transform: translate(-50%, -50%) scale(16); opacity: 0; }
+    }
+
+    /* Eye Gaze Dwell SVG Ring */
+    .dwell-ring {
+      position: absolute;
+      width: 84px;
+      height: 84px;
+      max-width: 68%;
+      max-height: 68%;
+      transform: rotate(-90deg);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+
+    .prism-tile.is-dwelling .dwell-ring {
+      opacity: 1;
+    }
+
+    .dwell-ring circle.bg {
+      fill: rgba(6, 9, 19, 0.35);
+      stroke: rgba(255, 255, 255, 0.25);
+      stroke-width: 6;
+    }
+
+    .dwell-ring circle.fg {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 6;
+      stroke-linecap: round;
+    }
+
+    /* Switch Auto-Scan / Step-Scan High-Visibility Focus */
+    .prism-tile.scan-focus {
+      outline: 5px solid var(--scan-yellow);
+      outline-offset: 4px;
+      box-shadow:
+        0 0 0 9px rgba(253, 224, 71, 0.24),
+        0 0 32px rgba(253, 224, 71, 0.55);
+      z-index: 4;
+    }
+
+    /* Paused / Resting State */
+    body.is-paused .prism-grid {
+      opacity: 0.32;
+      pointer-events: none;
+    }
+
+    /* Focus Mode (hides top bar cleanly on iPad without triggering Safari fullscreen alert) */
+    body.focus-mode .top-bar {
+      display: none;
+    }
+
+    body.focus-mode .playfield-wrap {
+      padding-top: 16px;
+    }
+
+    .exit-focus-btn {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      right: calc(14px + env(safe-area-inset-right, 0px));
+      z-index: 25;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(11, 16, 29, 0.72);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    body.focus-mode .exit-focus-btn {
+      display: inline-flex;
+    }
+
+    /* ==========================================================================
+       FLOATING REST / PAUSE BUTTON (EYE-GAZE & ACCESSIBILITY SAFE ZONE)
+       ========================================================================== */
+    .rest-btn {
+      position: fixed;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      right: calc(20px + env(safe-area-inset-right, 0px));
+      z-index: 20;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 46px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(13, 20, 36, 0.84);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .rest-btn:hover {
+      background: rgba(24, 36, 62, 0.94);
+      border-color: rgba(255, 255, 255, 0.34);
+    }
+
+    .rest-btn.is-paused {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border-color: rgba(255, 255, 255, 0.65);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.55);
+    }
+
+    /* ==========================================================================
+       WELCOME / AUDIO-UNLOCK START OVERLAY
+       ========================================================================== */
+    .start-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 35%, rgba(16, 26, 52, 0.94) 0%, rgba(6, 9, 19, 0.98) 80%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: opacity 0.45s ease;
+    }
+
+    .start-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .start-card {
+      max-width: 460px;
+      width: 100%;
+      text-align: center;
+      padding: 36px 28px;
+      border-radius: 28px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    .start-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-bottom: 18px;
+    }
+
+    .start-card h1 {
+      margin: 0 0 12px 0;
+      font-size: clamp(1.9rem, 4.5vw, 2.5rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #93c5fd 55%, #6ee7b7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .start-card p {
+      margin: 0 0 28px 0;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+      line-height: 1.55;
+    }
+
+    .start-btn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      height: 62px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
+      color: #ffffff;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 12px 34px rgba(16, 185, 129, 0.38);
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 16px 40px rgba(14, 165, 233, 0.48);
+    }
+
+    .start-btn:active {
+      transform: scale(0.98);
+    }
+
+    .start-dwell-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+    }
+
+    .start-btn span {
+      position: relative;
+      z-index: 1;
+    }
+
+    .start-hint {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: rgba(154, 168, 194, 0.75);
+    }
+
+    /* ==========================================================================
+       SETUP DRAWER (ACCESSIBILITY, VOICE, MOOD & VISUAL PREFERENCES)
+       ========================================================================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(3, 6, 14, 0.62);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .drawer-backdrop.open {
       opacity: 1;
       pointer-events: auto;
     }
 
-    /* Compact translucent Re-lock Shield pill when Native YT is unlocked */
-    #relock-pill {
+    .setup-drawer {
       position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 65;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.55rem 1rem;
-      border-radius: 999px;
-      background: rgba(220, 38, 38, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(254, 202, 202, 0.5);
-      color: #ffffff;
-      font-size: 0.85rem;
-      font-weight: 800;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-
-    #relock-pill:hover {
-      background: rgba(220, 38, 38, 0.9);
-      transform: scale(1.03);
-    }
-
-    /* =========================================================================
-       5. TRANSLUCENT STAFF SETTINGS DRAWER (SHORTCUT 'S')
-       ========================================================================= */
-    #settings-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 80;
-      background: rgba(2, 6, 23, 0.55);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    #settings-drawer {
-      width: 100%;
-      max-width: 500px;
-      height: 100%;
-      background: rgba(15, 23, 42, 0.84);
-      backdrop-filter: blur(18px) saturate(140%);
-      -webkit-backdrop-filter: blur(18px) saturate(140%);
-      border-left: 1px solid rgba(255, 255, 255, 0.16);
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      width: min(390px, 92vw);
+      background: var(--bg-drawer);
+      border-left: 1px solid var(--border-subtle);
+      box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65);
       display: flex;
       flex-direction: column;
-      overflow: hidden;
-      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.55);
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .setup-drawer.open {
+      transform: translateX(0);
     }
 
     .drawer-header {
-      padding: 1.15rem 1.4rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
     }
 
     .drawer-header h2 {
-      font-size: 1.25rem;
-      font-weight: 800;
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .close-drawer-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      font-size: 1.2rem;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .drawer-body {
       flex: 1;
       overflow-y: auto;
-      padding: 1.15rem 1.4rem;
+      -webkit-overflow-scrolling: touch;
+      padding: 18px 20px 32px 20px;
       display: flex;
       flex-direction: column;
-      gap: 1.15rem;
+      gap: 20px;
+      touch-action: pan-y;
     }
 
-    .settings-section {
-      background: rgba(11, 15, 25, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: var(--radius-md);
-      padding: 0.95rem 1.1rem;
+    .setting-group {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 10px;
     }
 
-    .settings-section h3 {
-      font-size: 0.86rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #cbd5e1;
-    }
-
-    .form-row {
+    .setting-label {
       display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-    }
-
-    .form-row label {
-      font-size: 0.86rem;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
       font-weight: 600;
       color: var(--text-muted);
-      display: flex;
-      justify-content: space-between;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
     }
 
-    .form-row input[type="text"] {
+    .setting-val {
+      color: var(--accent-glow);
+      font-variant-numeric: tabular-nums;
+      text-transform: none;
+    }
+
+    .setting-select {
       width: 100%;
-      padding: 0.55rem 0.75rem;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(11, 15, 25, 0.85);
-      color: #f8fafc;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(22, 32, 56, 0.9);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .setting-select:focus {
+      border-color: var(--accent-glow);
+    }
+
+    .setting-range {
+      width: 100%;
+      accent-color: #38bdf8;
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      cursor: pointer;
+    }
+
+    .toggle-row span {
+      display: block;
       font-size: 0.92rem;
-    }
-
-    .form-row input[type="range"] {
-      width: 100%;
-      accent-color: var(--blue);
-      cursor: pointer;
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      font-size: 0.9rem;
-      color: #e2e8f0;
-      cursor: pointer;
-    }
-
-    .checkbox-row input {
-      width: 17px;
-      height: 17px;
-      accent-color: var(--blue);
-      cursor: pointer;
-    }
-
-    .tester-box {
-      background: rgba(2, 6, 23, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 0.7rem 0.85rem;
-      font-size: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .tester-live {
-      color: var(--green);
-      font-weight: 700;
-    }
-
-    .map-btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.6rem;
-    }
-
-    .btn-map {
-      padding: 0.6rem 0.75rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: rgba(51, 65, 85, 0.7);
-      border: 2px solid transparent;
-      transition: all 0.15s ease;
-    }
-
-    .btn-map.blue-border { border-color: var(--blue); }
-    .btn-map.yellow-border { border-color: var(--yellow); }
-
-    .btn-map.learning {
-      background: var(--green);
-      color: #020617;
-      animation: pulseLearn 0.9s infinite;
-    }
-
-    @keyframes pulseLearn {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.65; }
-    }
-
-    .inline-action-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .btn-mini {
-      padding: 0.38rem 0.68rem;
-      border-radius: 7px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #cbd5e1;
-      background: rgba(148, 163, 184, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    .btn-mini:hover {
-      background: rgba(148, 163, 184, 0.28);
-      color: #ffffff;
-    }
-
-    .drawer-footer {
-      padding: 0.95rem 1.4rem;
-      border-top: 1px solid rgba(255, 255, 255, 0.12);
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.6rem;
-      background: rgba(11, 15, 25, 0.6);
-    }
-
-    .btn-save {
-      grid-column: 1 / -1;
-      padding: 0.82rem;
-      border-radius: 10px;
-      font-size: 0.98rem;
-      font-weight: 800;
-      color: #ffffff;
-      background: var(--blue-deep);
-    }
-
-    .btn-save:hover { background: var(--blue); }
-
-    .btn-danger {
-      padding: 0.62rem;
-      border-radius: 8px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      color: #fecaca;
-      background: rgba(239, 68, 68, 0.18);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-    }
-
-    .btn-danger:hover { background: rgba(239, 68, 68, 0.32); }
-
-    /* Non-intrusive toast (only shown for staff actions) */
-    #toast {
-      position: fixed;
-      top: 18px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-16px);
-      z-index: 120;
-      background: rgba(15, 23, 42, 0.86);
-      backdrop-filter: blur(12px);
-      color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 0.6rem 1.2rem;
-      border-radius: 999px;
-      font-size: 0.88rem;
       font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .toggle-row small {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.28);
+      transition: background 0.2s ease;
+    }
+
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.2s ease;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background: #10b981;
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(20px);
+    }
+
+    /* Subtle Status Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(20px);
+      z-index: 60;
+      max-width: min(460px, 88vw);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-primary);
+      font-size: 0.86rem;
+      font-weight: 500;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.25s ease, transform 0.25s ease;
     }
 
-    #toast.show {
+    .toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
+    }
+
+    /* Mobile / Narrow Screen Adjustments */
+    @media (max-width: 640px) {
+      .top-bar {
+        padding: 8px 12px;
+      }
+      .btn-text {
+        display: none;
+      }
+      .icon-btn {
+        padding: 0 11px;
+      }
+      .playfield-wrap {
+        padding: 8px 12px 18px 12px;
+      }
+      .prism-grid.layout-4 { --tile-gap: 14px; }
+      .prism-grid.layout-6 { --tile-gap: 12px; }
+      .prism-grid.layout-15 { --tile-gap: 8px; }
     }
   </style>
 </head>
 <body>
+  <!-- Ambient Ripples & Particles Canvas -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
 
-  <!-- =========================================================================
-       1. START SESSION OVERLAY
-       ========================================================================= -->
-  <section id="startup-screen" aria-label="Start Session">
-    <div class="startup-card">
-      <h1 class="startup-title">Video Switcher</h1>
-      <p class="startup-desc">
-        Click once below to unlock TV audio for the USB arcade buttons and enter fullscreen.
-        During playback, all staff controls stay completely hidden until you move the wireless mouse.
-      </p>
+  <!-- Floating Show Bar Button (visible in Focus Mode) -->
+  <button id="exit-focus-btn" class="exit-focus-btn" type="button" aria-label="Show top controls">
+    <span>Show Bar</span>
+  </button>
 
-      <button id="btn-start-fullscreen" class="btn-primary-large">
-        Start Session
-      </button>
-
-      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center;">
-        <button id="btn-start-windowed" class="btn-secondary">
-          Start Windowed
-        </button>
-        <button id="btn-start-settings" class="btn-secondary">
-          Staff Settings (S)
-        </button>
-      </div>
-
-      <div class="hw-status-pill" aria-live="polite">
-        <span id="startup-hw-dot" class="hw-dot"></span>
-        <span id="startup-hw-text">Waiting for USB Arcade Encoder (press any button to wake)...</span>
-      </div>
-      <div class="hw-note">
-        Switch keys <strong>1</strong> &amp; <strong>2</strong> work for testing. Press <strong>S</strong> for Staff Settings.
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================================
-       2. CHOICE MENU (ZERO-CLUTTER TWO-TILE SCREEN WITH YOUTUBE SCREENSHOTS)
-       ========================================================================= -->
-  <main id="choice-screen" class="hidden" aria-label="Video Choices">
-    <div class="choice-grid">
-      <!-- Tile 1: Blue — Big Cook, Little Cook -->
-      <div id="card-0" class="choice-card blue" role="button" tabindex="0" aria-label="Big Cook, Little Cook">
-        <div class="choice-header-row">
-          <span class="switch-badge">Switch 1</span>
-          <span id="resume-pill-0" class="resume-pill hidden"></span>
+  <!-- Main Application Shell -->
+  <div class="app-shell">
+    <!-- Minimal Top Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <polygon points="12,2 22,19 2,19" stroke="#6ee7b7" stroke-width="2" fill="rgba(16,185,129,0.22)" />
+            <polygon points="12,7 18,18 6,18" fill="rgba(56,189,248,0.45)" />
+          </svg>
         </div>
-        <div class="choice-thumb-wrap">
-          <div class="choice-thumb-frame">
-            <img id="thumb-0" class="choice-thumb" alt="Big Cook, Little Cook video thumbnail" />
-          </div>
-        </div>
-        <h2 id="title-0" class="choice-title">Big Cook, Little Cook</h2>
+        <span>LumaPrism</span>
       </div>
 
-      <!-- Tile 2: Yellow — In The Jungle -->
-      <div id="card-1" class="choice-card yellow" role="button" tabindex="0" aria-label="In The Jungle">
-        <div class="choice-header-row">
-          <span class="switch-badge">Switch 2</span>
-          <span id="resume-pill-1" class="resume-pill hidden"></span>
-        </div>
-        <div class="choice-thumb-wrap">
-          <div class="choice-thumb-frame">
-            <img id="thumb-1" class="choice-thumb" alt="In The Jungle video thumbnail" />
-          </div>
-        </div>
-        <h2 id="title-1" class="choice-title">In The Jungle</h2>
-      </div>
-    </div>
-  </main>
-
-  <!-- Corner Staff Pill on Choice Screen (Hidden until mouse moves) -->
-  <div id="choice-staff-pill" class="hidden">
-    <button id="btn-choice-fullscreen" class="bar-btn" title="Toggle Fullscreen">Fullscreen</button>
-    <button id="btn-choice-settings" class="bar-btn" title="Staff Settings (S)">Settings (S)</button>
-  </div>
-
-  <!-- =========================================================================
-       3. FULLSCREEN VIDEO PLAYER SCREEN
-       ========================================================================= -->
-  <section id="player-screen" class="hidden" aria-label="Video Player">
-    <div id="yt-player-container"></div>
-    <!-- Protective transparent shield -->
-    <div id="player-shield" aria-hidden="true"></div>
-
-    <!-- Re-lock Shield Pill (Only visible when Native YT is unlocked) -->
-    <button id="relock-pill" class="hidden" title="Re-lock protective shield over YouTube">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-      </svg>
-      <span>Re-lock Shield</span>
-    </button>
-
-    <!-- Friendly YouTube Error Overlay -->
-    <div id="player-error-overlay" class="hidden" role="alert">
-      <div class="error-box">
-        <h2 id="error-title">Video Could Not Play</h2>
-        <p id="error-message">YouTube reported an error while loading this video.</p>
-        <button id="btn-error-return" class="btn-primary-large" style="max-width: 300px; padding: 0.95rem;">
-          Return to Choices
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================================
-       4. TRANSLUCENT FLOATING STAFF CONTROL BAR (PLAYBACK ONLY)
-       ========================================================================= -->
-  <div id="staff-bar" class="hidden" role="region" aria-label="Staff Video Controls">
-    <!-- Timeline Row -->
-    <div class="bar-timeline-row">
-      <span id="time-current" class="time-label">0:00</span>
-      <input id="timeline-slider" class="timeline-slider" type="range" min="0" max="100" step="1" value="0" aria-label="Video timeline" />
-      <span id="time-duration" class="time-label">0:00</span>
-    </div>
-
-    <!-- Controls Row -->
-    <div class="bar-controls-row">
-      <!-- Playback & Volume -->
-      <div class="bar-group">
-        <button id="btn-play-pause" class="bar-btn" title="Play / Pause (Space)">
-          <svg id="icon-play" class="hidden" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
-          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-        </button>
-
-        <button id="btn-skip-back" class="bar-btn" title="Back 30s (Left Arrow)">-30s</button>
-        <button id="btn-skip-fwd" class="bar-btn" title="Forward 30s (Right Arrow)">+30s</button>
-
-        <button id="btn-mute" class="bar-btn" title="Mute / Unmute (M)">
-          <svg id="icon-vol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="top-controls">
+        <button id="mute-btn" class="icon-btn" type="button" aria-pressed="false" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
-          <svg id="icon-muted" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-        </button>
-        <input id="volume-slider" class="volume-slider" type="range" min="0" max="100" value="100" aria-label="Volume" />
-
-        <button id="btn-captions" class="bar-btn" title="Toggle Captions (Off by default)">CC: Off</button>
-      </div>
-
-      <!-- Quick Switch & Navigation -->
-      <div class="bar-group">
-        <button id="btn-quick-0" class="bar-btn quick-blue" title="Switch to Video 1">Big Cook</button>
-        <button id="btn-quick-1" class="bar-btn quick-yellow" title="Switch to Video 2">Lion</button>
-        <button id="btn-choices" class="bar-btn" title="Choice Menu (Esc)">Choices</button>
-
-        <button id="btn-unlock-yt" class="bar-btn" title="Temporarily unlock native YouTube clicks">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
-          </svg>
-          <span>Unlock YT</span>
+          <span id="mute-label" class="btn-text">Sound</span>
         </button>
 
-        <button id="btn-open-settings" class="bar-btn" title="Staff Settings (S)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="fullscreen-btn" class="icon-btn" type="button" aria-label="Toggle focus or fullscreen view">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span class="btn-text">Fullscreen</span>
+        </button>
+
+        <button id="setup-btn" class="icon-btn" type="button" aria-label="Open Setup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
-        </button>
-
-        <button id="btn-hide-bar" class="bar-btn" title="Hide Controls Immediately (H)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
-            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
-            <line x1="1" y1="1" x2="23" y2="23"></line>
-          </svg>
+          <span class="btn-text">Setup</span>
+          <span id="setup-hold-bar" class="hold-progress-bar"></span>
         </button>
       </div>
+    </header>
+
+    <!-- Prism Playfield -->
+    <main id="playfield-wrap" class="playfield-wrap">
+      <div id="prism-grid" class="prism-grid layout-6" role="group" aria-label="Musical prism pads"></div>
+    </main>
+  </div>
+
+  <!-- Floating Rest / Pause Safe Zone Button -->
+  <button id="rest-btn" class="rest-btn" type="button" aria-pressed="false" aria-label="Rest or pause playing">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+      <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+    </svg>
+    <span id="rest-label">Rest</span>
+  </button>
+
+  <!-- Start / Audio Unlock Welcome Overlay -->
+  <div id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="start-card">
+      <div class="start-badge">Accessible Harmonic Instrument</div>
+      <h1 id="start-title">LumaPrism</h1>
+      <p>Every pad harmonizes effortlessly. Touch, glide, dwell with eye gaze, or play with switches to create lush music.</p>
+      <button id="start-btn" class="start-btn" type="button">
+        <div id="start-dwell-fill" class="start-dwell-fill"></div>
+        <span>Start Playing</span>
+      </button>
+      <div class="start-hint">Tap, press Space/Enter, or gaze at Start Playing</div>
     </div>
   </div>
 
-  <!-- =========================================================================
-       5. TRANSLUCENT STAFF SETTINGS DRAWER
-       ========================================================================= -->
-  <div id="settings-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Staff Settings">
-    <div id="settings-drawer">
-      <div class="drawer-header">
-        <h2>Staff Settings</h2>
-        <button id="btn-close-settings" class="bar-btn">Close</button>
+  <!-- Setup Drawer Backdrop -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+  <!-- Setup Side Drawer -->
+  <aside id="setup-drawer" class="setup-drawer" aria-label="Instrument Setup">
+    <div class="drawer-header">
+      <h2>Setup &amp; Accessibility</h2>
+      <button id="close-drawer-btn" class="close-drawer-btn" type="button" aria-label="Close Setup">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Access Mode -->
+      <div class="setting-group">
+        <label class="setting-label" for="opt-access">Access Mode</label>
+        <select id="opt-access" class="setting-select">
+          <option value="touch">Touch &amp; Glide (Multi-Touch)</option>
+          <option value="gaze-dwell">Eye Gaze — Dwell to Play</option>
+          <option value="gaze-instant">Eye Gaze — Instant Hover</option>
+          <option value="switch-1">1-Switch Auto-Scan</option>
+          <option value="switch-2">2-Switch Step &amp; Play</option>
+        </select>
       </div>
 
-      <div class="drawer-body">
-        <!-- Staff UI Appearance -->
-        <div class="settings-section">
-          <h3>Staff UI Appearance</h3>
-          <div class="form-row">
-            <label for="input-opacity">
-              <span>Control Bar Opacity</span>
-              <strong id="opacity-val">42%</strong>
-            </label>
-            <input id="input-opacity" type="range" min="15" max="90" step="1" value="42" />
-          </div>
-          <div class="form-row">
-            <label for="input-autohide">
-              <span>Auto-Hide Delay</span>
-              <strong id="autohide-val">2.5s</strong>
-            </label>
-            <input id="input-autohide" type="range" min="1.5" max="6.0" step="0.5" value="2.5" />
-          </div>
+      <!-- Eye Gaze Dwell Duration -->
+      <div id="group-dwell" class="setting-group" style="display: none;">
+        <div class="setting-label">
+          <label for="opt-dwell">Gaze Dwell Time</label>
+          <span id="val-dwell" class="setting-val">0.8s</span>
         </div>
-
-        <!-- USB Switch Calibration -->
-        <div class="settings-section">
-          <h3>USB Arcade Encoder &amp; Calibration</h3>
-          <div class="tester-box">
-            <div>Device: <strong id="tester-device-name">No USB encoder detected</strong></div>
-            <div>Live Input: <span id="tester-live-btn" class="tester-live">None pressed</span></div>
-          </div>
-          <div class="map-btn-row">
-            <button id="btn-map-0" class="btn-map blue-border">
-              Map Switch 1 (Btn <span id="map-idx-0">0</span>)
-            </button>
-            <button id="btn-map-1" class="btn-map yellow-border">
-              Map Switch 2 (Btn <span id="map-idx-1">1</span>)
-            </button>
-          </div>
-          <button id="btn-reset-mapping" class="btn-mini" type="button" style="align-self: flex-start;">
-            Reset Mapping (Btn 0 / Btn 1)
-          </button>
-        </div>
-
-        <!-- Switch Behaviour -->
-        <div class="settings-section">
-          <h3>Switch Behaviour</h3>
-          <div class="form-row">
-            <label for="input-cooldown">
-              <span>Switch Cooldown (Anti-Spam)</span>
-              <strong id="cooldown-val">2.5s</strong>
-            </label>
-            <input id="input-cooldown" type="range" min="0.5" max="10" step="0.5" value="2.5" />
-          </div>
-          <label class="checkbox-row">
-            <input id="input-restart-active" type="checkbox" />
-            <span>Pressing active switch restarts video</span>
-          </label>
-        </div>
-
-        <!-- Video 1 Config -->
-        <div class="settings-section">
-          <h3 style="color: #60a5fa;">Switch 1 (Blue Tile)</h3>
-          <div class="form-row">
-            <label for="input-title-0">Title</label>
-            <input id="input-title-0" type="text" />
-          </div>
-          <div class="form-row">
-            <label for="input-url-0">YouTube URL or 11-char ID</label>
-            <input id="input-url-0" type="text" />
-          </div>
-          <div class="inline-action-row">
-            <label class="checkbox-row">
-              <input id="input-resume-0" type="checkbox" />
-              <span>Resume where left off</span>
-            </label>
-            <button id="btn-reset-pos-0" class="btn-mini" type="button">Reset Saved Position (0:00)</button>
-          </div>
-        </div>
-
-        <!-- Video 2 Config -->
-        <div class="settings-section">
-          <h3 style="color: #facc15;">Switch 2 (Yellow Tile)</h3>
-          <div class="form-row">
-            <label for="input-title-1">Title</label>
-            <input id="input-title-1" type="text" />
-          </div>
-          <div class="form-row">
-            <label for="input-url-1">YouTube URL or 11-char ID</label>
-            <input id="input-url-1" type="text" />
-          </div>
-          <div class="inline-action-row">
-            <label class="checkbox-row">
-              <input id="input-resume-1" type="checkbox" />
-              <span>Resume where left off</span>
-            </label>
-            <button id="btn-reset-pos-1" class="btn-mini" type="button">Reset Saved Position (0:00)</button>
-          </div>
-        </div>
+        <input id="opt-dwell" class="setting-range" type="range" min="400" max="2000" step="100" value="800" />
       </div>
 
-      <div class="drawer-footer">
-        <button id="btn-save-settings" class="btn-save">Save &amp; Apply</button>
-        <button id="btn-drawer-choices" class="btn-secondary">Choice Menu</button>
-        <button id="btn-drawer-fullscreen" class="btn-secondary">Toggle Fullscreen</button>
-        <button id="btn-reset-defaults" class="btn-danger" style="grid-column: 1 / -1;">Reset Defaults</button>
+      <!-- 1-Switch Auto-Scan Settings -->
+      <div id="group-scan" class="setting-group" style="display: none;">
+        <div class="setting-label">
+          <label for="opt-scan-speed">Auto-Scan Speed</label>
+          <span id="val-scan-speed" class="setting-val">1.6s</span>
+        </div>
+        <input id="opt-scan-speed" class="setting-range" type="range" min="800" max="3500" step="100" value="1600" />
+        <label class="toggle-row">
+          <div>
+            <span>Scan Audio Tick</span>
+            <small>Soft quiet cue when highlight moves</small>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="opt-scan-tick" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
+      </div>
+
+      <!-- Pad Layout -->
+      <div class="setting-group">
+        <label class="setting-label" for="opt-layout">Pad Layout</label>
+        <select id="opt-layout" class="setting-select">
+          <option value="4">4 Big Pads (Extra Large)</option>
+          <option value="6">6 Harmonic Pads (Balanced)</option>
+          <option value="15">15-Pad Prism Grid (Low → High)</option>
+        </select>
+      </div>
+
+      <!-- Instrument Voice -->
+      <div class="setting-group">
+        <label class="setting-label" for="opt-voice">Instrument Voice</label>
+        <select id="opt-voice" class="setting-select">
+          <option value="pad">Dream Pad</option>
+          <option value="harp">Celestial Harp</option>
+          <option value="epiano">Warm Electric Piano</option>
+          <option value="strings">Soft Strings</option>
+          <option value="marimba">Crystal Marimba</option>
+        </select>
+      </div>
+
+      <!-- Play Style -->
+      <div class="setting-group">
+        <label class="setting-label" for="opt-style">Play Style</label>
+        <select id="opt-style" class="setting-select">
+          <option value="chord">Lush Chord</option>
+          <option value="strum">Gentle Strum</option>
+          <option value="arp">Floating Arp</option>
+        </select>
+      </div>
+
+      <!-- Musical Mood -->
+      <div class="setting-group">
+        <label class="setting-label" for="opt-mood">Musical Mood</label>
+        <select id="opt-mood" class="setting-select">
+          <option value="emerald">Emerald Calm (C Major 7)</option>
+          <option value="starlight">Starlight (F# Major Pentatonic)</option>
+          <option value="golden">Golden Sun (D Major Warm)</option>
+          <option value="ocean">Ocean Mist (Eb Dreamy)</option>
+        </select>
+      </div>
+
+      <!-- Master Volume -->
+      <div class="setting-group">
+        <div class="setting-label">
+          <label for="opt-volume">Master Volume</label>
+          <span id="val-volume" class="setting-val">80%</span>
+        </div>
+        <input id="opt-volume" class="setting-range" type="range" min="0" max="100" step="1" value="80" />
+      </div>
+
+      <!-- Toggles -->
+      <div class="setting-group">
+        <label class="toggle-row">
+          <div>
+            <span>Hold to Sustain</span>
+            <small>Play &amp; hold sound for the length of each press</small>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="opt-sustain" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <span>Ambient Drone</span>
+            <small>Soft breathing root+fifth musical bed</small>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="opt-drone" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <span>Show Chord Names</span>
+            <small>Display harmonic labels on tiles</small>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="opt-labels" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <span>Calm Visuals</span>
+            <small>Disable particles &amp; ripples (sensory-friendly)</small>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="opt-calm" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <span>High Contrast Borders</span>
+            <small>Thick white outlines around every pad</small>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="opt-contrast" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <span>Lock Setup (Hold 2s)</span>
+            <small>Prevents accidental taps/gaze opening Setup</small>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="opt-lock" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
       </div>
     </div>
-  </div>
+  </aside>
 
-  <!-- Toast Notification -->
-  <div id="toast" role="status" aria-live="polite"></div>
+  <!-- Subtle Status Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
+    /* ==========================================================================
+       LUMAPRISM — SELF-CONTAINED AUDIO, VISUALS & ACCESSIBILITY ENGINE
+       ========================================================================== */
     (function () {
       'use strict';
 
-      /* =======================================================================
-         CONFIGURATION & PERSISTENT STATE
-         ======================================================================= */
-      const STORAGE_KEY = 'yt_assistive_switcher_v2';
-      const TIME_STORAGE_KEY = 'yt_assistive_switcher_times_v2';
-
-      const DEFAULT_CONFIG = {
-        cooldownSec: 2.5,
-        restartActiveSwitch: false,
-        uiOpacity: 42,       // 20 - 85 (%)
-        autoHideSec: 2.5,    // 1.5 - 6.0 (seconds)
-        choices: [
-          {
-            title: 'Big Cook, Little Cook',
-            videoId: 'ayEzSWeJhok',
-            gamepadBtn: 0,
-            resume: true
-          },
-          {
-            title: 'In The Jungle',
-            videoId: 'QvsQ9hYKq7c',
-            gamepadBtn: 1,
-            resume: false
-          }
-        ]
+      /* ------------------------------------------------------------------------
+         1. MUSICAL THEORY & COLOR-CODED MOODS (ZERO WRONG NOTES)
+         MIDI note numbers -> frequencies via 440 * 2^((n-69)/12)
+         ------------------------------------------------------------------------ */
+      const MOODS = {
+        emerald: {
+          name: 'Emerald Calm',
+          droneNotes: [48, 55], // C3 + G3
+          chords: [
+            { label: 'Cmaj7',  minor: false, bass: 48, notes: [60, 64, 67, 71], bg: 'linear-gradient(135deg, #10b981, #047857)', glow: 'rgba(16, 185, 129, 0.72)', rgb: '16, 185, 129' },
+            { label: 'Fmaj7',  minor: false, bass: 41, notes: [57, 60, 64, 69], bg: 'linear-gradient(135deg, #14b8a6, #0f766e)', glow: 'rgba(20, 184, 166, 0.72)', rgb: '20, 184, 166' },
+            { label: 'G6',     minor: false, bass: 43, notes: [59, 62, 64, 67], bg: 'linear-gradient(135deg, #34d399, #059669)', glow: 'rgba(52, 211, 153, 0.72)', rgb: '52, 211, 153' },
+            { label: 'Am7',    minor: true,  bass: 45, notes: [60, 64, 67, 72], bg: 'linear-gradient(135deg, #0d9488, #115e59)', glow: 'rgba(13, 148, 136, 0.72)', rgb: '13, 148, 136' },
+            { label: 'Dm9',    minor: true,  bass: 50, notes: [60, 64, 65, 69], bg: 'linear-gradient(135deg, #06b6d4, #0e7490)', glow: 'rgba(6, 182, 212, 0.72)', rgb: '6, 182, 212' },
+            { label: 'Em7',    minor: true,  bass: 40, notes: [59, 62, 67, 71], bg: 'linear-gradient(135deg, #2dd4bf, #0d9488)', glow: 'rgba(45, 212, 191, 0.72)', rgb: '45, 212, 191' }
+          ]
+        },
+        starlight: {
+          name: 'Starlight',
+          droneNotes: [42, 49], // F#2 + C#3
+          chords: [
+            { label: 'F#add9', minor: false, bass: 42, notes: [54, 58, 61, 68], bg: 'linear-gradient(135deg, #6366f1, #4338ca)', glow: 'rgba(99, 102, 241, 0.75)', rgb: '99, 102, 241' },
+            { label: 'Badd9',  minor: false, bass: 47, notes: [59, 61, 66, 70], bg: 'linear-gradient(135deg, #8b5cf6, #6d28d9)', glow: 'rgba(139, 92, 246, 0.75)', rgb: '139, 92, 246' },
+            { label: 'C#6',    minor: false, bass: 49, notes: [58, 61, 66, 68], bg: 'linear-gradient(135deg, #38bdf8, #0284c7)', glow: 'rgba(56, 189, 248, 0.75)', rgb: '56, 189, 248' },
+            { label: 'D#m7',   minor: true,  bass: 51, notes: [58, 61, 66, 70], bg: 'linear-gradient(135deg, #7c3aed, #4c1d95)', glow: 'rgba(124, 58, 237, 0.75)', rgb: '124, 58, 237' },
+            { label: 'G#m9',   minor: true,  bass: 44, notes: [58, 61, 63, 66], bg: 'linear-gradient(135deg, #4f46e5, #312e81)', glow: 'rgba(79, 70, 229, 0.75)', rgb: '79, 70, 229' },
+            { label: 'A#m7',   minor: true,  bass: 46, notes: [58, 61, 66, 68], bg: 'linear-gradient(135deg, #0ea5e9, #1d4ed8)', glow: 'rgba(14, 165, 233, 0.75)', rgb: '14, 165, 233' }
+          ]
+        },
+        golden: {
+          name: 'Golden Sun',
+          droneNotes: [50, 57], // D3 + A3
+          chords: [
+            { label: 'Dmaj7',  minor: false, bass: 50, notes: [61, 62, 66, 69], bg: 'linear-gradient(135deg, #f59e0b, #b45309)', glow: 'rgba(245, 158, 11, 0.75)', rgb: '245, 158, 11' },
+            { label: 'Gmaj7#11',minor: false, bass: 43, notes: [59, 61, 66, 69], bg: 'linear-gradient(135deg, #fb923c, #c2410c)', glow: 'rgba(251, 146, 60, 0.75)', rgb: '251, 146, 60' },
+            { label: 'A6',     minor: false, bass: 45, notes: [61, 64, 66, 69], bg: 'linear-gradient(135deg, #fbbf24, #d97706)', glow: 'rgba(251, 191, 36, 0.75)', rgb: '251, 191, 36' },
+            { label: 'Bm7',    minor: true,  bass: 47, notes: [59, 62, 66, 69], bg: 'linear-gradient(135deg, #f43f5e, #be123c)', glow: 'rgba(244, 63, 94, 0.72)', rgb: '244, 63, 94' },
+            { label: 'Em9',    minor: true,  bass: 40, notes: [59, 62, 66, 67], bg: 'linear-gradient(135deg, #ea580c, #9a3412)', glow: 'rgba(234, 88, 12, 0.72)', rgb: '234, 88, 12' },
+            { label: 'F#m7',   minor: true,  bass: 42, notes: [61, 64, 66, 69], bg: 'linear-gradient(135deg, #e11d48, #9f1239)', glow: 'rgba(225, 29, 72, 0.72)', rgb: '225, 29, 72' }
+          ]
+        },
+        ocean: {
+          name: 'Ocean Mist',
+          droneNotes: [48, 55], // C3 + G3
+          chords: [
+            { label: 'Ebmaj7', minor: false, bass: 51, notes: [62, 63, 67, 70], bg: 'linear-gradient(135deg, #3b82f6, #1d4ed8)', glow: 'rgba(59, 130, 246, 0.75)', rgb: '59, 130, 246' },
+            { label: 'Abmaj7', minor: false, bass: 44, notes: [60, 63, 67, 68], bg: 'linear-gradient(135deg, #0ea5e9, #0369a1)', glow: 'rgba(14, 165, 233, 0.75)', rgb: '14, 165, 233' },
+            { label: 'Bb6',    minor: false, bass: 46, notes: [58, 62, 65, 67], bg: 'linear-gradient(135deg, #38bdf8, #0284c7)', glow: 'rgba(56, 189, 248, 0.75)', rgb: '56, 189, 248' },
+            { label: 'Cm7',    minor: true,  bass: 48, notes: [60, 63, 67, 70], bg: 'linear-gradient(135deg, #2563eb, #1e3a8a)', glow: 'rgba(37, 99, 235, 0.75)', rgb: '37, 99, 235' },
+            { label: 'Fm9',    minor: true,  bass: 41, notes: [60, 63, 65, 67], bg: 'linear-gradient(135deg, #0284c7, #164e63)', glow: 'rgba(2, 132, 199, 0.75)', rgb: '2, 132, 199' },
+            { label: 'Gm7',    minor: true,  bass: 43, notes: [58, 62, 65, 67], bg: 'linear-gradient(135deg, #64748b, #334155)', glow: 'rgba(148, 163, 184, 0.75)', rgb: '148, 163, 184' }
+          ]
+        }
       };
 
-      let config = loadConfig();
-      let savedTimestamps = loadTimestamps();
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
 
-      let sessionStarted = false;
-      let currentView = 'startup'; // 'startup' | 'choices' | 'player'
-      let activeChoiceIndex = null;
-      let lastTriggerTime = 0;
-      let settingsOpen = false;
-      let learningSwitchIndex = null;
-      let nativeYtUnlocked = false;
-      let captionsEnabled = false;
+      /* ------------------------------------------------------------------------
+         2. PERSISTENT SETTINGS & STATE
+         ------------------------------------------------------------------------ */
+      const STORAGE_KEY = 'lumaprism_settings_v1';
+      const DEFAULT_SETTINGS = {
+        accessMode: 'touch',
+        dwellMs: 800,
+        scanSpeedMs: 1600,
+        scanTick: true,
+        layout: '6',
+        voice: 'pad',
+        playStyle: 'chord',
+        mood: 'emerald',
+        volume: 80,
+        sustainHold: true,
+        drone: false,
+        showLabels: false,
+        calmVisuals: false,
+        highContrast: false,
+        lockSetup: false
+      };
 
-      // Staff UI Wake / Auto-Hide State
-      let staffUiAwake = false;
-      let staffHideTimer = null;
-      let isHoveringStaffUi = false;
-      let isDraggingSlider = false;
+      let settings = loadSettings();
+      let isAudioReady = false;
+      let isMuted = false;
+      let isPaused = false;
+      let activeArpTimers = [];
+      let scanIndex = 0;
+      let scanTimer = null;
+      let currentTiles = [];
+      const activeHolds = new Map();
+      const isIOSorIPadOS = (
+        /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      );
+      const isIPadOrMobile = (
+        isIOSorIPadOS || /Android/i.test(navigator.userAgent)
+      );
+      const isStandalonePWA = (
+        window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      );
 
-      // Mouse anti-jitter tracking (>14px cumulative within 400ms)
-      let lastMouseX = null;
-      let lastMouseY = null;
-      let mouseDistAccum = 0;
-      let mouseWindowStart = 0;
-
-      // YouTube Player State
-      let ytApiReady = false;
-      let ytPlayer = null;
-      let ytPlayerReady = false;
-      let pendingPlayIndex = null;
-      let progressInterval = null;
-      let lastSaveEpoch = 0;
-
-      // Gamepad edge-trigger state
-      const prevGamepadButtons = {};
-
-      /* =======================================================================
-         DOM REFERENCES
-         ======================================================================= */
-      const startupScreen = document.getElementById('startup-screen');
-      const choiceScreen = document.getElementById('choice-screen');
-      const choiceStaffPill = document.getElementById('choice-staff-pill');
-      const playerScreen = document.getElementById('player-screen');
-      const playerShield = document.getElementById('player-shield');
-      const relockPill = document.getElementById('relock-pill');
-      const playerErrorOverlay = document.getElementById('player-error-overlay');
-      const errorTitleEl = document.getElementById('error-title');
-      const errorMsgEl = document.getElementById('error-message');
-      const staffBar = document.getElementById('staff-bar');
-      const settingsBackdrop = document.getElementById('settings-backdrop');
-      const toastEl = document.getElementById('toast');
-
-      const timelineSlider = document.getElementById('timeline-slider');
-      const timeCurrentEl = document.getElementById('time-current');
-      const timeDurationEl = document.getElementById('time-duration');
-      const volumeSlider = document.getElementById('volume-slider');
-      const iconPlay = document.getElementById('icon-play');
-      const iconPause = document.getElementById('icon-pause');
-      const iconVol = document.getElementById('icon-vol');
-      const iconMuted = document.getElementById('icon-muted');
-      const btnCaptions = document.getElementById('btn-captions');
-
-      const startupHwDot = document.getElementById('startup-hw-dot');
-      const startupHwText = document.getElementById('startup-hw-text');
-      const testerDeviceName = document.getElementById('tester-device-name');
-      const testerLiveBtn = document.getElementById('tester-live-btn');
-
-      /* =======================================================================
-         STORAGE HELPERS & UTILITIES
-         ======================================================================= */
-      function loadConfig() {
+      function loadSettings() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return structuredClone(DEFAULT_CONFIG);
-          const p = JSON.parse(raw);
-          return {
-            cooldownSec: typeof p.cooldownSec === 'number' ? p.cooldownSec : DEFAULT_CONFIG.cooldownSec,
-            restartActiveSwitch: Boolean(p.restartActiveSwitch),
-            uiOpacity: typeof p.uiOpacity === 'number' ? p.uiOpacity : DEFAULT_CONFIG.uiOpacity,
-            autoHideSec: typeof p.autoHideSec === 'number' ? p.autoHideSec : DEFAULT_CONFIG.autoHideSec,
-            choices: [0, 1].map((i) => ({
-              title: p.choices?.[i]?.title || DEFAULT_CONFIG.choices[i].title,
-              videoId: p.choices?.[i]?.videoId || DEFAULT_CONFIG.choices[i].videoId,
-              gamepadBtn: typeof p.choices?.[i]?.gamepadBtn === 'number'
-                ? p.choices[i].gamepadBtn
-                : DEFAULT_CONFIG.choices[i].gamepadBtn,
-              resume: typeof p.choices?.[i]?.resume === 'boolean'
-                ? p.choices[i].resume
-                : DEFAULT_CONFIG.choices[i].resume
-            }))
-          };
-        } catch (err) {
-          return structuredClone(DEFAULT_CONFIG);
+          if (!raw) return { ...DEFAULT_SETTINGS };
+          return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+        } catch (e) {
+          return { ...DEFAULT_SETTINGS };
         }
       }
 
-      function saveConfig() {
+      function saveSettings() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-        } catch (err) {}
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        } catch (e) { /* ignore storage quota errors */ }
       }
 
-      function loadTimestamps() {
+      /* ------------------------------------------------------------------------
+         3. WEB AUDIO API ENGINE (WARM, LUSH, ZERO HARSHNESS)
+         Voices -> Master Lowpass -> Convolution Reverb + Stereo Soft Delay
+                -> DynamicsCompressor -> Master Gain -> Destination
+         ------------------------------------------------------------------------ */
+      let audioCtx = null;
+      let masterInput = null;
+      let masterFilter = null;
+      let masterGain = null;
+      let droneNodes = null;
+      let keepAliveNode = null;
+      let fallbackMediaAudio = null;
+
+      /* Tell iOS/iPadOS (Safari, Firefox, Chrome WKWebView) to use the "playback"
+         audio session so sound plays even when the Silent / Ring-Mute switch is on. */
+      function activateIOSPlaybackSession() {
         try {
-          const raw = localStorage.getItem(TIME_STORAGE_KEY);
-          if (!raw) return [0, 0];
-          const arr = JSON.parse(raw);
-          return [Number(arr[0]) || 0, Number(arr[1]) || 0];
-        } catch (err) {
-          return [0, 0];
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+            return;
+          }
+        } catch (e) { /* ignore */ }
+
+        // Fallback for older iOS/WKWebView (< 16.4) without navigator.audioSession
+        if (isIOSorIPadOS && !fallbackMediaAudio) {
+          try {
+            const numSamples = 80;
+            const buf = new ArrayBuffer(44 + numSamples);
+            const view = new DataView(buf);
+            const writeStr = (off, s) => {
+              for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+            };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + numSamples, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);   // PCM
+            view.setUint16(22, 1, true);   // Mono
+            view.setUint32(24, 8000, true); // 8kHz
+            view.setUint32(28, 8000, true);
+            view.setUint16(32, 1, true);
+            view.setUint16(34, 8, true);   // 8-bit
+            writeStr(36, 'data');
+            view.setUint32(40, numSamples, true);
+            for (let i = 0; i < numSamples; i++) view.setUint8(44 + i, 128); // 8-bit silence
+
+            const blob = new Blob([buf], { type: 'audio/wav' });
+            const audioEl = new Audio();
+            audioEl.setAttribute('playsinline', '');
+            audioEl.src = URL.createObjectURL(blob);
+            audioEl.play().catch(() => {});
+            fallbackMediaAudio = audioEl;
+          } catch (e) { /* ignore */ }
         }
       }
 
-      function persistTimestamps() {
+      /* Unlock / resume AudioContext for both 'suspended' and iOS 'interrupted' states */
+      function ensureAudioRunning() {
+        activateIOSPlaybackSession();
+        if (!audioCtx) return;
+
+        if (audioCtx.state !== 'running') {
+          audioCtx.resume().catch(() => {});
+          try {
+            const unlockBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+            const unlockSrc = audioCtx.createBufferSource();
+            unlockSrc.buffer = unlockBuf;
+            unlockSrc.connect(audioCtx.destination);
+            unlockSrc.start(0);
+          } catch (e) { /* ignore */ }
+        }
+      }
+
+      function createReverbImpulse(ctx, duration, decay) {
+        const rate = ctx.sampleRate;
+        const length = Math.floor(rate * duration);
+        const impulse = ctx.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            const env = Math.pow(1 - i / length, decay);
+            // Smooth noise tail for warm, glassy hall reverb
+            data[i] = (Math.random() * 2 - 1) * env;
+          }
+        }
+        return impulse;
+      }
+
+      function initAudio() {
+        activateIOSPlaybackSession();
+
+        if (audioCtx) {
+          ensureAudioRunning();
+          return;
+        }
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          showToast('Web Audio API is not supported in this browser');
+          return;
+        }
+
+        // Request lowest-latency interactive audio buffer size (crucial on iPadOS)
         try {
-          localStorage.setItem(TIME_STORAGE_KEY, JSON.stringify(savedTimestamps));
-        } catch (err) {}
+          audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
+        } catch (e) {
+          audioCtx = new AudioContextClass();
+        }
+
+        ensureAudioRunning();
+
+        // Master input -> Warmth Lowpass Filter
+        masterInput = audioCtx.createGain();
+        masterInput.gain.value = 0.85;
+
+        masterFilter = audioCtx.createBiquadFilter();
+        masterFilter.type = 'lowpass';
+        masterFilter.frequency.value = 3400;
+        masterFilter.Q.value = 0.6;
+
+        // Dynamics Compressor to prevent clipping when multiple chords overlap
+        const compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -16;
+        compressor.knee.value = 24;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.01;
+        compressor.release.value = 0.25;
+
+        // Master Volume Gain
+        masterGain = audioCtx.createGain();
+        const initVol = isMuted ? 0.0001 : Math.max(0.0001, (Number(settings.volume) || 0) / 100);
+        masterGain.gain.value = initVol;
+
+        // Dry path
+        const dryGain = audioCtx.createGain();
+        dryGain.gain.value = 0.68;
+
+        // Algorithmic Stereo Reverb (shorter, lighter impulse on iPad to prevent render lag)
+        const convolver = audioCtx.createConvolver();
+        const reverbDuration = isIPadOrMobile ? 1.7 : 2.6;
+        convolver.buffer = createReverbImpulse(audioCtx, reverbDuration, 2.5);
+        const reverbWet = audioCtx.createGain();
+        reverbWet.gain.value = 0.44;
+
+        // Soft Stereo Delay
+        const delayL = audioCtx.createDelay(1.0);
+        const delayR = audioCtx.createDelay(1.0);
+        delayL.delayTime.value = 0.31;
+        delayR.delayTime.value = 0.44;
+
+        const delayFilter = audioCtx.createBiquadFilter();
+        delayFilter.type = 'lowpass';
+        delayFilter.frequency.value = 1750;
+
+        const delayFeedback = audioCtx.createGain();
+        delayFeedback.gain.value = 0.26;
+
+        const delayWet = audioCtx.createGain();
+        delayWet.gain.value = 0.22;
+
+        const merger = audioCtx.createChannelMerger(2);
+
+        // Routing graph
+        masterInput.connect(masterFilter);
+
+        // Dry
+        masterFilter.connect(dryGain);
+        dryGain.connect(compressor);
+
+        // Reverb
+        masterFilter.connect(convolver);
+        convolver.connect(reverbWet);
+        reverbWet.connect(compressor);
+
+        // Stereo soft delay
+        masterFilter.connect(delayFilter);
+        delayFilter.connect(delayL);
+        delayFilter.connect(delayR);
+        delayL.connect(delayFeedback);
+        delayFeedback.connect(delayFilter);
+        delayL.connect(merger, 0, 0);
+        delayR.connect(merger, 0, 1);
+        merger.connect(delayWet);
+        delayWet.connect(compressor);
+
+        // Output stage
+        compressor.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        // iPadOS CoreAudio keep-alive: keeps audio hardware awake between taps
+        // so there is no 150-300ms wake-up delay after brief silences
+        try {
+          const silentOsc = audioCtx.createOscillator();
+          const silentGain = audioCtx.createGain();
+          silentOsc.frequency.value = 20;
+          silentGain.gain.value = 0.00001; // Completely inaudible
+          silentOsc.connect(silentGain);
+          silentGain.connect(audioCtx.destination);
+          silentOsc.start();
+          keepAliveNode = { osc: silentOsc, gain: silentGain };
+        } catch (e) { /* ignore */ }
+
+        isAudioReady = true;
+        updateMasterVolume();
+        updateDroneState();
       }
 
-      function applyAppearanceTokens() {
-        const alpha = Math.max(0.15, Math.min(0.9, config.uiOpacity / 100));
-        document.documentElement.style.setProperty('--ui-alpha', alpha.toFixed(2));
+      // iOS WKWebView (Firefox/Chrome on iOS) often requires touchend/pointerup/click
+      // rather than touchstart to unlock or recover an interrupted AudioContext.
+      ['touchend', 'pointerup', 'click', 'keydown'].forEach((evt) => {
+        window.addEventListener(evt, () => {
+          if (audioCtx && audioCtx.state !== 'running') {
+            ensureAudioRunning();
+          }
+        }, { capture: true, passive: true });
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          releaseAllHolds();
+        } else if (audioCtx && audioCtx.state !== 'running') {
+          ensureAudioRunning();
+        }
+      });
+
+      window.addEventListener('blur', () => {
+        releaseAllHolds();
+      });
+
+      function updateMasterVolume() {
+        if (!audioCtx || !masterGain) return;
+        const target = isMuted ? 0.0001 : Math.max(0.0001, (Number(settings.volume) || 0) / 100);
+        masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.05);
       }
 
-      function extractYouTubeId(input) {
-        if (!input) return '';
-        const trimmed = input.trim();
-        if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-        const patterns = [
-          /[?&]v=([a-zA-Z0-9_-]{11})/,
-          /youtu\.be\/([a-zA-Z0-9_-]{11})/,
-          /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
-          /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/
+      /* ------------------------------------------------------------------------
+         4. OPTIONAL AMBIENT DRONE (SOFT BREATHING ROOT + FIFTH BED)
+         ------------------------------------------------------------------------ */
+      function updateDroneState() {
+        if (!audioCtx || !masterInput) return;
+
+        if (!settings.drone) {
+          if (droneNodes) {
+            const now = audioCtx.currentTime;
+            const old = droneNodes;
+            droneNodes = null;
+            old.gain.gain.cancelScheduledValues(now);
+            old.gain.gain.setTargetAtTime(0.0001, now, 0.25);
+            setTimeout(() => {
+              try {
+                old.oscs.forEach(o => o.stop());
+                old.lfo.stop();
+                old.gain.disconnect();
+              } catch (e) { /* already stopped */ }
+            }, 900);
+          }
+          return;
+        }
+
+        const mood = MOODS[settings.mood] || MOODS.emerald;
+        const freqs = mood.droneNotes.map(midiToFreq);
+
+        if (droneNodes) {
+          // Smoothly glide existing drone to new key
+          const now = audioCtx.currentTime;
+          droneNodes.oscs[0].frequency.setTargetAtTime(freqs[0], now, 0.4);
+          droneNodes.oscs[1].frequency.setTargetAtTime(freqs[1], now, 0.4);
+          droneNodes.oscs[2].frequency.setTargetAtTime(freqs[0] * 1.004, now, 0.4);
+          return;
+        }
+
+        const now = audioCtx.currentTime;
+        const droneGain = audioCtx.createGain();
+        droneGain.gain.setValueAtTime(0.0001, now);
+        droneGain.gain.linearRampToValueAtTime(0.09, now + 1.8);
+
+        const droneFilter = audioCtx.createBiquadFilter();
+        droneFilter.type = 'lowpass';
+        droneFilter.frequency.value = 420;
+
+        // Slow breathing LFO on filter
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.value = 0.14;
+        lfoGain.gain.value = 140;
+        lfo.connect(lfoGain);
+        lfoGain.connect(droneFilter.frequency);
+        lfo.start(now);
+
+        const oscs = [
+          createOsc(audioCtx, 'sine', freqs[0]),
+          createOsc(audioCtx, 'triangle', freqs[1]),
+          createOsc(audioCtx, 'sine', freqs[0] * 1.004)
         ];
-        for (const rx of patterns) {
-          const m = trimmed.match(rx);
-          if (m && m[1]) return m[1];
+
+        oscs.forEach(o => {
+          o.connect(droneFilter);
+          o.start(now);
+        });
+
+        droneFilter.connect(droneGain);
+        droneGain.connect(masterInput);
+        droneNodes = { oscs, lfo, gain: droneGain };
+      }
+
+      function createOsc(ctx, type, freq) {
+        const o = ctx.createOscillator();
+        o.type = type;
+        o.frequency.value = freq;
+        return o;
+      }
+
+      /* ------------------------------------------------------------------------
+         5. FIVE SELECTABLE INSTRUMENT VOICES
+         ------------------------------------------------------------------------ */
+      function cleanupNodesOnEnd(lastOsc, nodesToDisconnect) {
+        lastOsc.onended = () => {
+          nodesToDisconnect.forEach(n => {
+            try { n.disconnect(); } catch (e) { /* ignore */ }
+          });
+        };
+      }
+
+      function playNote(freq, startTime, velocity = 0.22, durationScale = 1.0) {
+        if (!audioCtx || !masterInput) return;
+        const voice = settings.voice;
+        const now = Math.max(audioCtx.currentTime, startTime);
+
+        if (voice === 'pad') {
+          // Dream Pad: responsive soft bloom + lush swell, fewer oscillators on iPad for zero lag
+          const env = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(640, now);
+          filter.frequency.exponentialRampToValueAtTime(1900, now + 0.55);
+          filter.frequency.exponentialRampToValueAtTime(750, now + 2.4 * durationScale);
+
+          const oscs = [
+            createOsc(audioCtx, 'sine', freq),
+            createOsc(audioCtx, 'triangle', freq * 1.0035)
+          ];
+          if (!isIPadOrMobile) {
+            oscs.push(createOsc(audioCtx, 'sine', freq * 0.9965));
+          }
+
+          env.gain.setValueAtTime(0.0001, now);
+          // Immediate gentle initial bloom (28ms) so touch feels instant, then lush swell
+          env.gain.linearRampToValueAtTime(velocity * 0.24, now + 0.028);
+          env.gain.linearRampToValueAtTime(velocity * 0.58, now + 0.22);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.45 * durationScale);
+
+          oscs.forEach(o => o.connect(filter));
+          filter.connect(env);
+          env.connect(masterInput);
+
+          const stopAt = now + 2.55 * durationScale;
+          oscs.forEach(o => { o.start(now); o.stop(stopAt); });
+          cleanupNodesOnEnd(oscs[0], [...oscs, filter, env]);
+
+        } else if (voice === 'harp') {
+          // Celestial Harp: plucked harmonic sine + triangle blend, crisp soft attack, warm overtone shimmer
+          const env = audioCtx.createGain();
+          const shimmerEnv = audioCtx.createGain();
+
+          const o1 = createOsc(audioCtx, 'triangle', freq);
+          const o2 = createOsc(audioCtx, 'sine', freq * 2);
+
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(velocity * 0.85, now + 0.012);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.2 * durationScale);
+
+          shimmerEnv.gain.setValueAtTime(0.0001, now);
+          shimmerEnv.gain.linearRampToValueAtTime(velocity * 0.24, now + 0.01);
+          shimmerEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.72 * durationScale);
+
+          o1.connect(env);
+          o2.connect(shimmerEnv);
+          env.connect(masterInput);
+          shimmerEnv.connect(masterInput);
+
+          const stopAt = now + 2.35 * durationScale;
+          o1.start(now); o1.stop(stopAt);
+          o2.start(now); o2.stop(now + 0.8 * durationScale);
+          cleanupNodesOnEnd(o1, [o1, o2, env, shimmerEnv]);
+
+        } else if (voice === 'epiano') {
+          // Warm Electric Piano: Rhodes-style fundamental sine + soft bell tine harmonic at 3x/4x
+          const bodyEnv = audioCtx.createGain();
+          const tineEnv = audioCtx.createGain();
+
+          const oBody = createOsc(audioCtx, 'sine', freq);
+          const oTine1 = createOsc(audioCtx, 'sine', freq * 3);
+          const oTine2 = createOsc(audioCtx, 'sine', freq * 4);
+
+          bodyEnv.gain.setValueAtTime(0.0001, now);
+          bodyEnv.gain.linearRampToValueAtTime(velocity * 0.82, now + 0.014);
+          bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 2.1 * durationScale);
+
+          tineEnv.gain.setValueAtTime(0.0001, now);
+          tineEnv.gain.linearRampToValueAtTime(velocity * 0.14, now + 0.007);
+          tineEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+          oBody.connect(bodyEnv);
+          oTine1.connect(tineEnv);
+          oTine2.connect(tineEnv);
+          bodyEnv.connect(masterInput);
+          tineEnv.connect(masterInput);
+
+          oBody.start(now); oBody.stop(now + 2.25 * durationScale);
+          oTine1.start(now); oTine1.stop(now + 0.32);
+          oTine2.start(now); oTine2.stop(now + 0.32);
+          cleanupNodesOnEnd(oBody, [oBody, oTine1, oTine2, bodyEnv, tineEnv]);
+
+        } else if (voice === 'strings') {
+          // Soft Strings: bowed ensemble detuned sawtooth + triangle heavily filtered
+          const env = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(880, now);
+          filter.frequency.linearRampToValueAtTime(1350, now + 0.6);
+          filter.frequency.linearRampToValueAtTime(800, now + 2.3 * durationScale);
+
+          const oscs = [
+            createOsc(audioCtx, 'sawtooth', freq * 0.996),
+            createOsc(audioCtx, 'triangle', freq)
+          ];
+          if (!isIPadOrMobile) {
+            oscs.push(createOsc(audioCtx, 'sawtooth', freq * 1.004));
+          }
+
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(velocity * 0.18, now + 0.035);
+          env.gain.linearRampToValueAtTime(velocity * 0.38, now + 0.28);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 2.4 * durationScale);
+
+          oscs.forEach(o => o.connect(filter));
+          filter.connect(env);
+          env.connect(masterInput);
+
+          const stopAt = now + 2.55 * durationScale;
+          oscs.forEach(o => { o.start(now); o.stop(stopAt); });
+          cleanupNodesOnEnd(oscs[0], [...oscs, filter, env]);
+
+        } else if (voice === 'marimba') {
+          // Crystal Marimba: woody pure sine + gentle octave/4x harmonic tap
+          const env = audioCtx.createGain();
+          const tapEnv = audioCtx.createGain();
+
+          const o1 = createOsc(audioCtx, 'sine', freq);
+          const o2 = createOsc(audioCtx, 'sine', freq * 4);
+
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(velocity * 0.95, now + 0.007);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + 0.95 * durationScale);
+
+          tapEnv.gain.setValueAtTime(0.0001, now);
+          tapEnv.gain.linearRampToValueAtTime(velocity * 0.18, now + 0.004);
+          tapEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+
+          o1.connect(env);
+          o2.connect(tapEnv);
+          env.connect(masterInput);
+          tapEnv.connect(masterInput);
+
+          o1.start(now); o1.stop(now + 1.05 * durationScale);
+          o2.start(now); o2.stop(now + 0.16);
+          cleanupNodesOnEnd(o1, [o1, o2, env, tapEnv]);
         }
-        return trimmed;
       }
 
-      function formatTime(sec) {
-        const total = Math.max(0, Math.floor(Number(sec) || 0));
-        const h = Math.floor(total / 3600);
-        const m = Math.floor((total % 3600) / 60);
-        const s = (total % 60).toString().padStart(2, '0');
-        return h > 0 ? `${h}:${m.toString().padStart(2, '0')}:${s}` : `${m}:${s}`;
+      /* Soft quiet tick cue for 1-Switch Auto-Scan */
+      function playScanTick() {
+        if (!audioCtx || !settings.scanTick || isMuted) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.04, now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
       }
 
+      /* Sustained Voice Synthesis (holds continuously until release() is called) */
+      function playSustainedNote(freq, startTime, velocity = 0.22) {
+        if (!audioCtx || !masterInput) return { release: () => {} };
+        const voice = settings.voice;
+        const now = Math.max(audioCtx.currentTime, startTime);
+        const MAX_HOLD_SEC = 45;
+
+        const oscsToStop = [];
+        const nodesToDisconnect = [];
+        const releaseEnvs = [];
+        let filterParam = null;
+        let maxReleaseSec = 0.75;
+
+        if (voice === 'pad') {
+          const env = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(640, now);
+          filter.frequency.exponentialRampToValueAtTime(1850, now + 0.6);
+
+          const oscs = [
+            createOsc(audioCtx, 'sine', freq),
+            createOsc(audioCtx, 'triangle', freq * 1.0035)
+          ];
+          if (!isIPadOrMobile) {
+            oscs.push(createOsc(audioCtx, 'sine', freq * 0.9965));
+          }
+
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(velocity * 0.24, now + 0.028);
+          env.gain.linearRampToValueAtTime(velocity * 0.56, now + 0.24);
+
+          oscs.forEach(o => { o.connect(filter); o.start(now); oscsToStop.push(o); });
+          filter.connect(env);
+          env.connect(masterInput);
+
+          nodesToDisconnect.push(...oscs, filter, env);
+          releaseEnvs.push({ gainParam: env.gain, releaseSec: 0.95 });
+          filterParam = filter.frequency;
+          maxReleaseSec = 0.95;
+
+        } else if (voice === 'harp') {
+          const env = audioCtx.createGain();
+          const shimmerEnv = audioCtx.createGain();
+
+          const o1 = createOsc(audioCtx, 'triangle', freq);
+          const o2 = createOsc(audioCtx, 'sine', freq * 2);
+
+          // Crisp harp pluck that settles into a soft celestial shimmer while held
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(velocity * 0.82, now + 0.012);
+          env.gain.setTargetAtTime(velocity * 0.30, now + 0.04, 0.55);
+
+          shimmerEnv.gain.setValueAtTime(0.0001, now);
+          shimmerEnv.gain.linearRampToValueAtTime(velocity * 0.22, now + 0.01);
+          shimmerEnv.gain.setTargetAtTime(velocity * 0.07, now + 0.04, 0.35);
+
+          o1.connect(env);
+          o2.connect(shimmerEnv);
+          env.connect(masterInput);
+          shimmerEnv.connect(masterInput);
+
+          o1.start(now);
+          o2.start(now);
+          oscsToStop.push(o1, o2);
+          nodesToDisconnect.push(o1, o2, env, shimmerEnv);
+          releaseEnvs.push({ gainParam: env.gain, releaseSec: 0.7 }, { gainParam: shimmerEnv.gain, releaseSec: 0.5 });
+          maxReleaseSec = 0.7;
+
+        } else if (voice === 'epiano') {
+          const bodyEnv = audioCtx.createGain();
+          const tineEnv = audioCtx.createGain();
+
+          const oBody = createOsc(audioCtx, 'sine', freq);
+          const oTine1 = createOsc(audioCtx, 'sine', freq * 3);
+          const oTine2 = createOsc(audioCtx, 'sine', freq * 4);
+
+          // Warm electric piano attack settling into a smooth sustained tone while held
+          bodyEnv.gain.setValueAtTime(0.0001, now);
+          bodyEnv.gain.linearRampToValueAtTime(velocity * 0.80, now + 0.014);
+          bodyEnv.gain.setTargetAtTime(velocity * 0.44, now + 0.05, 0.65);
+
+          tineEnv.gain.setValueAtTime(0.0001, now);
+          tineEnv.gain.linearRampToValueAtTime(velocity * 0.14, now + 0.007);
+          tineEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+          oBody.connect(bodyEnv);
+          oTine1.connect(tineEnv);
+          oTine2.connect(tineEnv);
+          bodyEnv.connect(masterInput);
+          tineEnv.connect(masterInput);
+
+          oBody.start(now);
+          oTine1.start(now); oTine1.stop(now + 0.32);
+          oTine2.start(now); oTine2.stop(now + 0.32);
+          oscsToStop.push(oBody);
+          nodesToDisconnect.push(oBody, oTine1, oTine2, bodyEnv, tineEnv);
+          releaseEnvs.push({ gainParam: bodyEnv.gain, releaseSec: 0.5 });
+          maxReleaseSec = 0.5;
+
+        } else if (voice === 'strings') {
+          const env = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(880, now);
+          filter.frequency.linearRampToValueAtTime(1380, now + 0.65);
+
+          const oscs = [
+            createOsc(audioCtx, 'sawtooth', freq * 0.996),
+            createOsc(audioCtx, 'triangle', freq)
+          ];
+          if (!isIPadOrMobile) {
+            oscs.push(createOsc(audioCtx, 'sawtooth', freq * 1.004));
+          }
+
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(velocity * 0.18, now + 0.035);
+          env.gain.linearRampToValueAtTime(velocity * 0.38, now + 0.30);
+
+          oscs.forEach(o => { o.connect(filter); o.start(now); oscsToStop.push(o); });
+          filter.connect(env);
+          env.connect(masterInput);
+
+          nodesToDisconnect.push(...oscs, filter, env);
+          releaseEnvs.push({ gainParam: env.gain, releaseSec: 0.85 });
+          filterParam = filter.frequency;
+          maxReleaseSec = 0.85;
+
+        } else if (voice === 'marimba') {
+          const env = audioCtx.createGain();
+          const tapEnv = audioCtx.createGain();
+
+          const o1 = createOsc(audioCtx, 'sine', freq);
+          const o2 = createOsc(audioCtx, 'sine', freq * 4);
+
+          // Woody crystal tap that sustains as a soft glass hum while held
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(velocity * 0.92, now + 0.007);
+          env.gain.setTargetAtTime(velocity * 0.32, now + 0.03, 0.32);
+
+          tapEnv.gain.setValueAtTime(0.0001, now);
+          tapEnv.gain.linearRampToValueAtTime(velocity * 0.18, now + 0.004);
+          tapEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+
+          o1.connect(env);
+          o2.connect(tapEnv);
+          env.connect(masterInput);
+          tapEnv.connect(masterInput);
+
+          o1.start(now);
+          o2.start(now); o2.stop(now + 0.16);
+          oscsToStop.push(o1);
+          nodesToDisconnect.push(o1, o2, env, tapEnv);
+          releaseEnvs.push({ gainParam: env.gain, releaseSec: 0.45 });
+          maxReleaseSec = 0.45;
+        }
+
+        if (oscsToStop.length > 0) {
+          cleanupNodesOnEnd(oscsToStop[0], nodesToDisconnect);
+        }
+
+        let released = false;
+        let safetyTimer = null;
+
+        function release() {
+          if (released) return;
+          released = true;
+          clearTimeout(safetyTimer);
+          if (!audioCtx) return;
+
+          const t = Math.max(audioCtx.currentTime, now + 0.035);
+          releaseEnvs.forEach(({ gainParam, releaseSec }) => {
+            try {
+              if (typeof gainParam.cancelAndHoldAtTime === 'function') {
+                gainParam.cancelAndHoldAtTime(t);
+              } else {
+                const cur = Math.max(0.0001, gainParam.value);
+                gainParam.cancelScheduledValues(t);
+                gainParam.setValueAtTime(cur, t);
+              }
+              gainParam.setTargetAtTime(0.0001, t, releaseSec / 3.5);
+            } catch (e) { /* ignore */ }
+          });
+
+          if (filterParam) {
+            try {
+              if (typeof filterParam.cancelAndHoldAtTime === 'function') {
+                filterParam.cancelAndHoldAtTime(t);
+              } else {
+                const curF = Math.max(200, filterParam.value);
+                filterParam.cancelScheduledValues(t);
+                filterParam.setValueAtTime(curF, t);
+              }
+              filterParam.setTargetAtTime(520, t, maxReleaseSec / 3.5);
+            } catch (e) { /* ignore */ }
+          }
+
+          const stopAt = t + maxReleaseSec + 0.12;
+          oscsToStop.forEach(o => {
+            try { o.stop(stopAt); } catch (e) { /* already stopped */ }
+          });
+        }
+
+        // Failsafe timer so no note can ever hang indefinitely
+        safetyTimer = setTimeout(release, MAX_HOLD_SEC * 1000);
+        return { release };
+      }
+
+      /* ------------------------------------------------------------------------
+         6. CHORD, STRUM & FLOATING ARP TRIGGER ENGINE
+         ------------------------------------------------------------------------ */
+      function clearArpTimers() {
+        activeArpTimers.forEach(id => clearTimeout(id));
+        activeArpTimers = [];
+      }
+
+      function getTileVoicing(tileData) {
+        const shift = tileData.register === 'low' ? -12 : tileData.register === 'high' ? 12 : 0;
+        const bassNote = tileData.register === 'low'
+          ? (tileData.bass - 12 >= 36 ? tileData.bass - 12 : tileData.bass)
+          : tileData.bass + shift;
+        return [bassNote, ...tileData.notes.map(n => n + shift)];
+      }
+
+      function triggerTileAudio(tileData) {
+        if (!audioCtx) {
+          initAudio();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state !== 'running') {
+          ensureAudioRunning();
+        }
+
+        const now = audioCtx.currentTime;
+        const voicing = getTileVoicing(tileData);
+        const style = settings.playStyle;
+
+        if (style === 'chord') {
+          // Lush Chord: all notes bloom together with tiny warm spread
+          voicing.forEach((midi, idx) => {
+            const vel = idx === 0 ? 0.23 : 0.19;
+            playNote(midiToFreq(midi), now + idx * 0.01, vel, 1.15);
+          });
+        } else if (style === 'strum') {
+          // Gentle Strum: rolling upward harp/piano sweep
+          voicing.forEach((midi, idx) => {
+            const vel = idx === 0 ? 0.24 : 0.21;
+            playNote(midiToFreq(midi), now + idx * 0.065, vel, 1.1);
+          });
+        } else if (style === 'arp') {
+          // Floating Arp: gentle automatic melodic phrase
+          clearArpTimers();
+          const pattern = [0, 1, 2, 3, 4, 3, 2, 1];
+          pattern.forEach((noteIdx, step) => {
+            const midi = voicing[noteIdx % voicing.length];
+            const vel = step === 0 ? 0.25 : 0.2;
+            if (step === 0) {
+              // Play first note immediately with zero scheduling lag
+              playNote(midiToFreq(midi), now, vel, 0.95);
+            } else {
+              const timerId = setTimeout(() => {
+                if (!isPaused && audioCtx) {
+                  playNote(midiToFreq(midi), audioCtx.currentTime, vel, 0.9);
+                }
+              }, step * 215);
+              activeArpTimers.push(timerId);
+            }
+          });
+        }
+      }
+
+      /* Sustained chord / strum / looping-arp trigger for Hold to Sustain mode */
+      function triggerSustainedTileAudio(tileData) {
+        if (!audioCtx) {
+          initAudio();
+        }
+        if (!audioCtx) return { release: () => {} };
+        if (audioCtx.state !== 'running') {
+          ensureAudioRunning();
+        }
+
+        const now = audioCtx.currentTime;
+        const voicing = getTileVoicing(tileData);
+        const style = settings.playStyle;
+        const noteHandles = [];
+        const localTimers = [];
+        let arpInterval = null;
+        let isReleased = false;
+
+        if (style === 'chord') {
+          // All notes bloom and sustain continuously until released
+          voicing.forEach((midi, idx) => {
+            const vel = idx === 0 ? 0.23 : 0.19;
+            noteHandles.push(playSustainedNote(midiToFreq(midi), now + idx * 0.01, vel));
+          });
+        } else if (style === 'strum') {
+          // Rolling strum where every note holds continuously until released
+          voicing.forEach((midi, idx) => {
+            const vel = idx === 0 ? 0.24 : 0.21;
+            if (idx === 0) {
+              noteHandles.push(playSustainedNote(midiToFreq(midi), now, vel));
+            } else {
+              const tid = setTimeout(() => {
+                if (!isReleased && !isPaused && audioCtx) {
+                  noteHandles.push(playSustainedNote(midiToFreq(midi), audioCtx.currentTime, vel));
+                }
+              }, idx * 65);
+              localTimers.push(tid);
+            }
+          });
+        } else if (style === 'arp') {
+          // Floating Arp loops gently for as long as the pad is held
+          const pattern = [0, 1, 2, 3, 4, 3, 2, 1];
+          let step = 0;
+          const playStep = () => {
+            if (isReleased || isPaused || !audioCtx) return;
+            const midi = voicing[pattern[step % pattern.length] % voicing.length];
+            const vel = step % pattern.length === 0 ? 0.25 : 0.2;
+            playNote(midiToFreq(midi), audioCtx.currentTime, vel, 0.95);
+            step++;
+          };
+          playStep();
+          arpInterval = setInterval(playStep, 215);
+        }
+
+        return {
+          release() {
+            if (isReleased) return;
+            isReleased = true;
+            localTimers.forEach(id => clearTimeout(id));
+            if (arpInterval) clearInterval(arpInterval);
+            noteHandles.forEach(h => h.release());
+          }
+        };
+      }
+
+      /* ------------------------------------------------------------------------
+         7. AMBIENT CANVAS VISUALS (ON-DEMAND LOOP — ZERO IDLE GPU LOAD ON IPAD)
+         ------------------------------------------------------------------------ */
+      const fxCanvas = document.getElementById('fx-canvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      let ripples = [];
+      let particles = [];
+      let canvasRafId = null;
+
+      function resizeCanvas() {
+        // Use 1x DPR on iPad/mobile for 4x lower pixel fill cost on Retina displays
+        const dpr = isIPadOrMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+        fxCanvas.width = window.innerWidth * dpr;
+        fxCanvas.height = window.innerHeight * dpr;
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function startCanvasLoop() {
+        if (!canvasRafId) {
+          canvasRafId = requestAnimationFrame(animateCanvas);
+        }
+      }
+
+      function spawnVisualBurst(x, y, rgb) {
+        if (settings.calmVisuals) return;
+        ripples.push({ x, y, r: 18, maxR: Math.max(window.innerWidth, window.innerHeight) * 0.36, alpha: 0.48, rgb });
+        const particleCount = isIPadOrMobile ? 8 : 14;
+        for (let i = 0; i < particleCount; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 0.6 + Math.random() * 1.8;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 0.5,
+            size: 2.5 + Math.random() * 4.5,
+            alpha: 0.78,
+            rgb
+          });
+        }
+        startCanvasLoop();
+      }
+
+      function animateCanvas() {
+        canvasRafId = null;
+        fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+        if (!settings.calmVisuals) {
+          for (let i = ripples.length - 1; i >= 0; i--) {
+            const rp = ripples[i];
+            rp.r += (rp.maxR - rp.r) * 0.055;
+            rp.alpha *= 0.94;
+            if (rp.alpha < 0.01) {
+              ripples.splice(i, 1);
+              continue;
+            }
+            fxCtx.beginPath();
+            fxCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+            fxCtx.strokeStyle = `rgba(${rp.rgb}, ${rp.alpha})`;
+            fxCtx.lineWidth = 3;
+            fxCtx.stroke();
+          }
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.alpha *= 0.965;
+            if (p.alpha < 0.015) {
+              particles.splice(i, 1);
+              continue;
+            }
+            fxCtx.beginPath();
+            fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            fxCtx.fillStyle = `rgba(${p.rgb}, ${p.alpha})`;
+            fxCtx.fill();
+          }
+
+          if (ripples.length > 0 || particles.length > 0) {
+            canvasRafId = requestAnimationFrame(animateCanvas);
+          }
+        } else {
+          ripples = [];
+          particles = [];
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         8. GRID RENDERING & TILE INTERACTION
+         ------------------------------------------------------------------------ */
+      const prismGrid = document.getElementById('prism-grid');
+      const DWELL_CIRCUMFERENCE = 2 * Math.PI * 34;
+
+      function buildTilesData() {
+        const mood = MOODS[settings.mood] || MOODS.emerald;
+        const chords = mood.chords;
+
+        if (settings.layout === '4') {
+          // 4 Big Pads: I, IV, V, vi
+          return [chords[0], chords[1], chords[2], chords[3]].map(c => ({ ...c, register: 'mid' }));
+        }
+        if (settings.layout === '6') {
+          // 6 Harmonic Pads: I, IV, V, vi, ii, iii
+          return chords.slice(0, 6).map(c => ({ ...c, register: 'mid' }));
+        }
+        // 15-Pad Prism Grid (5 rows x 3 cols: Low -> Mid -> High)
+        const rows = [chords[0], chords[1], chords[2], chords[3], chords[4]];
+        const regs = ['low', 'mid', 'high'];
+        const list = [];
+        rows.forEach(c => {
+          regs.forEach(reg => {
+            list.push({ ...c, register: reg });
+          });
+        });
+        return list;
+      }
+
+      function renderGrid() {
+        releaseAllHolds();
+        prismGrid.innerHTML = '';
+        prismGrid.className = `prism-grid layout-${settings.layout}`;
+        currentTiles = [];
+
+        const dataList = buildTilesData();
+        dataList.forEach((tileData, index) => {
+          const el = document.createElement('div');
+          el.className = 'prism-tile';
+          if (settings.layout === '15' && tileData.minor) {
+            el.classList.add('row-minor');
+          }
+          el.style.setProperty('--tile-bg', tileData.bg);
+          el.style.setProperty('--tile-glow', tileData.glow);
+          el.dataset.index = index;
+          el.setAttribute('role', 'button');
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('aria-label', `${tileData.label} chord`);
+
+          // Optional chord label
+          const labelEl = document.createElement('div');
+          labelEl.className = 'tile-label';
+          labelEl.textContent = tileData.label;
+          el.appendChild(labelEl);
+
+          // Subtle register dots for 15-pad SoundPrism mode
+          if (settings.layout === '15') {
+            const dots = document.createElement('div');
+            dots.className = 'tile-register-dots';
+            const count = tileData.register === 'low' ? 1 : tileData.register === 'mid' ? 2 : 3;
+            for (let d = 0; d < count; d++) {
+              dots.appendChild(document.createElement('span'));
+            }
+            el.appendChild(dots);
+          }
+
+          // Eye Gaze Dwell SVG Progress Ring
+          const svgNS = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(svgNS, 'svg');
+          svg.setAttribute('class', 'dwell-ring');
+          svg.setAttribute('viewBox', '0 0 84 84');
+          const bgC = document.createElementNS(svgNS, 'circle');
+          bgC.setAttribute('class', 'bg');
+          bgC.setAttribute('cx', '42');
+          bgC.setAttribute('cy', '42');
+          bgC.setAttribute('r', '34');
+          const fgC = document.createElementNS(svgNS, 'circle');
+          fgC.setAttribute('class', 'fg');
+          fgC.setAttribute('cx', '42');
+          fgC.setAttribute('cy', '42');
+          fgC.setAttribute('r', '34');
+          fgC.setAttribute('stroke-dasharray', String(DWELL_CIRCUMFERENCE));
+          fgC.setAttribute('stroke-dashoffset', String(DWELL_CIRCUMFERENCE));
+          svg.appendChild(bgC);
+          svg.appendChild(fgC);
+          el.appendChild(svg);
+
+          const tileObj = {
+            index,
+            el,
+            data: tileData,
+            fgCircle: fgC,
+            lastPlayedAt: 0,
+            dwellRaf: null,
+            dwellStart: 0,
+            glowTimeout: null,
+            holdCount: 0,
+            heldSince: 0
+          };
+
+          attachTileEvents(tileObj);
+          prismGrid.appendChild(el);
+          currentTiles.push(tileObj);
+        });
+
+        scanIndex = 0;
+        restartScannerIfNeeded();
+      }
+
+      function spawnTileRippleAndBurst(tileObj, clientX, clientY) {
+        requestAnimationFrame(() => {
+          const rect = tileObj.el.getBoundingClientRect();
+          const cx = typeof clientX === 'number' ? clientX : rect.left + rect.width / 2;
+          const cy = typeof clientY === 'number' ? clientY : rect.top + rect.height / 2;
+
+          if (!settings.calmVisuals) {
+            const ripple = document.createElement('div');
+            ripple.className = 'tile-ripple';
+            ripple.style.left = `${cx - rect.left}px`;
+            ripple.style.top = `${cy - rect.top}px`;
+            tileObj.el.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 860);
+          }
+
+          spawnVisualBurst(cx, cy, tileObj.data.rgb);
+        });
+      }
+
+      function activateTile(tileObj, clientX, clientY) {
+        if (isPaused) return;
+        const now = performance.now();
+        // Prevent rapid double-triggers on the same tile
+        if (now - tileObj.lastPlayedAt < 140) return;
+        tileObj.lastPlayedAt = now;
+
+        // 1. Trigger audio FIRST before any DOM/layout reads for minimum latency
+        triggerTileAudio(tileObj.data);
+
+        // 2. Schedule visual feedback immediately after audio dispatch
+        tileObj.el.classList.add('is-playing');
+        clearTimeout(tileObj.glowTimeout);
+        tileObj.glowTimeout = setTimeout(() => {
+          if (tileObj.holdCount === 0) {
+            tileObj.el.classList.remove('is-playing');
+          }
+        }, 520);
+
+        spawnTileRippleAndBurst(tileObj, clientX, clientY);
+      }
+
+      /* Start a sustained hold tied to a specific finger, mouse button, switch, or gaze */
+      function startTileHold(holdKey, tileObj, clientX, clientY) {
+        if (isPaused || !tileObj) return;
+        if (!settings.sustainHold) {
+          activateTile(tileObj, clientX, clientY);
+          return;
+        }
+
+        // Release any previous hold under the same key (e.g., gliding finger to a new tile)
+        if (activeHolds.has(holdKey)) {
+          releaseTileHold(holdKey);
+        }
+
+        const now = performance.now();
+        tileObj.lastPlayedAt = now;
+        tileObj.heldSince = now;
+        tileObj.holdCount = (tileObj.holdCount || 0) + 1;
+
+        // 1. Trigger sustained audio FIRST for minimum latency
+        const voiceHandle = triggerSustainedTileAudio(tileObj.data);
+        activeHolds.set(holdKey, { tileObj, voiceHandle });
+
+        // 2. Keep tile visibly illuminated for the entire hold
+        clearTimeout(tileObj.glowTimeout);
+        tileObj.el.classList.add('is-playing', 'is-held');
+        spawnTileRippleAndBurst(tileObj, clientX, clientY);
+      }
+
+      function releaseTileHold(holdKey) {
+        const entry = activeHolds.get(holdKey);
+        if (!entry) return;
+        activeHolds.delete(holdKey);
+
+        entry.voiceHandle.release();
+
+        const tileObj = entry.tileObj;
+        tileObj.holdCount = Math.max(0, (tileObj.holdCount || 1) - 1);
+        if (tileObj.holdCount === 0) {
+          tileObj.el.classList.remove('is-held');
+          // Ensure even a very quick tap still shows a satisfying brief visual glow
+          const heldMs = performance.now() - (tileObj.heldSince || 0);
+          const minGlowRemaining = Math.max(0, 200 - heldMs);
+          clearTimeout(tileObj.glowTimeout);
+          tileObj.glowTimeout = setTimeout(() => {
+            if (tileObj.holdCount === 0) {
+              tileObj.el.classList.remove('is-playing');
+            }
+          }, minGlowRemaining);
+        }
+      }
+
+      function releaseAllHolds() {
+        const keys = Array.from(activeHolds.keys());
+        keys.forEach(k => releaseTileHold(k));
+      }
+
+      /* ------------------------------------------------------------------------
+         9. ACCESSIBILITY INPUT HANDLERS (TOUCH/GLIDE, EYE GAZE, 1 & 2 SWITCH)
+         ------------------------------------------------------------------------ */
+      let activePointerGlideTile = null;
+      let lastTouchTimestamp = 0;
+      const activeTouches = new Map();
+
+      // Direct zero-delay Touch & Multi-Touch Glide handler for iPad / tablets
+      prismGrid.addEventListener('touchstart', (e) => {
+        if (settings.accessMode !== 'touch' || isPaused) return;
+        e.preventDefault();
+        lastTouchTimestamp = performance.now();
+
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          const tileEl = touch.target && touch.target.closest ? touch.target.closest('.prism-tile') : null;
+          if (tileEl) {
+            const idx = Number(tileEl.dataset.index);
+            const tileObj = currentTiles[idx];
+            if (tileObj) {
+              activeTouches.set(touch.identifier, tileObj);
+              startTileHold(`touch-${touch.identifier}`, tileObj, touch.clientX, touch.clientY);
+            }
+          }
+        }
+      }, { passive: false });
+
+      prismGrid.addEventListener('touchmove', (e) => {
+        if (settings.accessMode !== 'touch' || isPaused) return;
+        e.preventDefault();
+        lastTouchTimestamp = performance.now();
+
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          const hitEl = document.elementFromPoint(touch.clientX, touch.clientY);
+          const tileEl = hitEl ? hitEl.closest('.prism-tile') : null;
+          if (tileEl) {
+            const idx = Number(tileEl.dataset.index);
+            const nextTile = currentTiles[idx];
+            if (nextTile && activeTouches.get(touch.identifier) !== nextTile) {
+              activeTouches.set(touch.identifier, nextTile);
+              startTileHold(`touch-${touch.identifier}`, nextTile, touch.clientX, touch.clientY);
+            }
+          }
+        }
+      }, { passive: false });
+
+      function clearEndedTouches(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const id = e.changedTouches[i].identifier;
+          activeTouches.delete(id);
+          releaseTileHold(`touch-${id}`);
+        }
+      }
+      prismGrid.addEventListener('touchend', clearEndedTouches, { passive: true });
+      prismGrid.addEventListener('touchcancel', clearEndedTouches, { passive: true });
+
+      function attachTileEvents(tileObj) {
+        const el = tileObj.el;
+
+        // Mouse / Pen Touch & Glide (touch is handled directly by touchstart above)
+        el.addEventListener('pointerdown', (e) => {
+          if (settings.accessMode === 'touch') {
+            if (e.pointerType === 'touch' || performance.now() - lastTouchTimestamp < 500) return;
+            e.preventDefault();
+            activePointerGlideTile = tileObj;
+            startTileHold('pointer-main', tileObj, e.clientX, e.clientY);
+          }
+        });
+
+        // Eye Gaze Dwell & Instant Hover
+        el.addEventListener('pointerenter', (e) => {
+          if (isPaused) return;
+          if (settings.accessMode === 'gaze-instant') {
+            if (settings.sustainHold) {
+              startTileHold(`gaze-${tileObj.index}`, tileObj, e.clientX, e.clientY);
+            } else {
+              const now = performance.now();
+              if (now - tileObj.lastPlayedAt >= 650) {
+                activateTile(tileObj, e.clientX, e.clientY);
+              }
+            }
+          } else if (settings.accessMode === 'gaze-dwell') {
+            startDwell(tileObj);
+          }
+        });
+
+        el.addEventListener('pointerleave', () => {
+          cancelDwell(tileObj);
+          releaseTileHold(`gaze-${tileObj.index}`);
+        });
+
+        // Keyboard accessibility directly on focused pad (supports press & hold)
+        el.addEventListener('keydown', (e) => {
+          if (settings.accessMode === 'touch' && (e.code === 'Enter' || e.code === 'Space')) {
+            e.preventDefault();
+            if (e.repeat) return;
+            startTileHold(`key-tile-${tileObj.index}`, tileObj);
+          }
+        });
+
+        el.addEventListener('keyup', (e) => {
+          if (e.code === 'Enter' || e.code === 'Space') {
+            releaseTileHold(`key-tile-${tileObj.index}`);
+          }
+        });
+      }
+
+      // Smooth Touch & Glide across tiles while dragging mouse
+      prismGrid.addEventListener('pointermove', (e) => {
+        if (settings.accessMode !== 'touch' || !activePointerGlideTile || isPaused) return;
+        if (e.pointerType === 'touch' || performance.now() - lastTouchTimestamp < 500) return;
+        const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+        const tileEl = hitEl ? hitEl.closest('.prism-tile') : null;
+        if (tileEl) {
+          const idx = Number(tileEl.dataset.index);
+          const nextTile = currentTiles[idx];
+          if (nextTile && nextTile !== activePointerGlideTile) {
+            activePointerGlideTile = nextTile;
+            startTileHold('pointer-main', nextTile, e.clientX, e.clientY);
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        activePointerGlideTile = null;
+        releaseTileHold('pointer-main');
+        releaseTileHold('switch-mouse');
+      });
+
+      window.addEventListener('pointercancel', () => {
+        activePointerGlideTile = null;
+        releaseTileHold('pointer-main');
+        releaseTileHold('switch-mouse');
+      });
+
+      // Eye Gaze Dwell Progress Loop
+      function startDwell(tileObj) {
+        cancelDwell(tileObj);
+        const now = performance.now();
+        if (now - tileObj.lastPlayedAt < 600) {
+          // Wait out calm cooldown before starting next dwell
+          tileObj.dwellRaf = setTimeout(() => {
+            if (tileObj.el.matches(':hover')) startDwell(tileObj);
+          }, 600 - (now - tileObj.lastPlayedAt));
+          return;
+        }
+
+        tileObj.el.classList.add('is-dwelling');
+        tileObj.dwellStart = performance.now();
+        const duration = Number(settings.dwellMs) || 800;
+
+        function step(ts) {
+          const elapsed = ts - tileObj.dwellStart;
+          const progress = Math.min(1, elapsed / duration);
+          const offset = DWELL_CIRCUMFERENCE * (1 - progress);
+          tileObj.fgCircle.setAttribute('stroke-dashoffset', String(offset));
+
+          if (progress >= 1) {
+            cancelDwell(tileObj);
+            if (settings.sustainHold) {
+              // Sustain continuously while the user keeps gazing at this pad
+              startTileHold(`gaze-${tileObj.index}`, tileObj);
+            } else {
+              activateTile(tileObj);
+              // Calmly allow re-trigger after cooldown if still gazing
+              tileObj.dwellRaf = setTimeout(() => {
+                if (tileObj.el.matches(':hover') && settings.accessMode === 'gaze-dwell' && !isPaused) {
+                  startDwell(tileObj);
+                }
+              }, 650);
+            }
+          } else {
+            tileObj.dwellRaf = requestAnimationFrame(step);
+          }
+        }
+        tileObj.dwellRaf = requestAnimationFrame(step);
+      }
+
+      function cancelDwell(tileObj) {
+        if (tileObj.dwellRaf) {
+          cancelAnimationFrame(tileObj.dwellRaf);
+          clearTimeout(tileObj.dwellRaf);
+          tileObj.dwellRaf = null;
+        }
+        tileObj.el.classList.remove('is-dwelling');
+        tileObj.fgCircle.setAttribute('stroke-dashoffset', String(DWELL_CIRCUMFERENCE));
+      }
+
+      /* ------------------------------------------------------------------------
+         10. 1-SWITCH AUTO-SCAN & 2-SWITCH STEP/PLAY
+         ------------------------------------------------------------------------ */
+      function updateScanHighlight() {
+        currentTiles.forEach((t, i) => {
+          t.el.classList.toggle('scan-focus', i === scanIndex);
+        });
+      }
+
+      function stopScanner() {
+        if (scanTimer) {
+          clearInterval(scanTimer);
+          scanTimer = null;
+        }
+        currentTiles.forEach(t => t.el.classList.remove('scan-focus'));
+      }
+
+      function restartScannerIfNeeded() {
+        stopScanner();
+        if (isPaused || currentTiles.length === 0) return;
+
+        if (settings.accessMode === 'switch-1') {
+          updateScanHighlight();
+          scanTimer = setInterval(() => {
+            // Pause advancing the scanner while the player is holding a sustained note
+            if (isPaused || isDrawerOpen() || activeHolds.size > 0) return;
+            scanIndex = (scanIndex + 1) % currentTiles.length;
+            updateScanHighlight();
+            playScanTick();
+          }, Number(settings.scanSpeedMs) || 1600);
+        } else if (settings.accessMode === 'switch-2') {
+          updateScanHighlight();
+        }
+      }
+
+      // Keyboard & Touch/Pointer handling for Switch Modes (supports press & hold)
+      window.addEventListener('keydown', (e) => {
+        if (!isAudioReady) {
+          if (e.code === 'Space' || e.code === 'Enter') {
+            e.preventDefault();
+            unlockAndStart();
+          }
+          return;
+        }
+        if (isDrawerOpen() || isPaused) return;
+
+        if (settings.accessMode === 'switch-1') {
+          if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Digit1') {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (currentTiles[scanIndex]) {
+              startTileHold(`switch-key-${e.code}`, currentTiles[scanIndex]);
+            }
+          }
+        } else if (settings.accessMode === 'switch-2') {
+          if (e.code === 'Space' || e.code === 'Tab' || e.code === 'ArrowRight' || e.code === 'ArrowDown' || e.code === 'Digit1') {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (currentTiles.length > 0) {
+              scanIndex = (scanIndex + 1) % currentTiles.length;
+              updateScanHighlight();
+              playScanTick();
+            }
+          } else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (currentTiles.length > 0) {
+              scanIndex = (scanIndex - 1 + currentTiles.length) % currentTiles.length;
+              updateScanHighlight();
+              playScanTick();
+            }
+          } else if (e.code === 'Enter' || e.code === 'Digit2') {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (currentTiles[scanIndex]) {
+              startTileHold(`switch-key-${e.code}`, currentTiles[scanIndex]);
+            }
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        releaseTileHold(`switch-key-${e.code}`);
+      });
+
+      const playfieldWrap = document.getElementById('playfield-wrap');
+      let lastSwitchTouchTime = 0;
+
+      playfieldWrap.addEventListener('touchstart', (e) => {
+        if (isPaused || isDrawerOpen()) return;
+        if (settings.accessMode === 'switch-1' || settings.accessMode === 'switch-2') {
+          e.preventDefault();
+          lastSwitchTouchTime = performance.now();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const touch = e.changedTouches[i];
+            if (currentTiles[scanIndex]) {
+              startTileHold(`switch-touch-${touch.identifier}`, currentTiles[scanIndex], touch.clientX, touch.clientY);
+            }
+          }
+        }
+      }, { passive: false });
+
+      function endSwitchTouches(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          releaseTileHold(`switch-touch-${e.changedTouches[i].identifier}`);
+        }
+      }
+      playfieldWrap.addEventListener('touchend', endSwitchTouches, { passive: true });
+      playfieldWrap.addEventListener('touchcancel', endSwitchTouches, { passive: true });
+
+      playfieldWrap.addEventListener('pointerdown', (e) => {
+        if (isPaused || isDrawerOpen()) return;
+        if (e.pointerType === 'touch' || performance.now() - lastSwitchTouchTime < 500) return;
+        if (settings.accessMode === 'switch-1' || settings.accessMode === 'switch-2') {
+          e.preventDefault();
+          if (currentTiles[scanIndex]) {
+            startTileHold('switch-mouse', currentTiles[scanIndex], e.clientX, e.clientY);
+          }
+        }
+      });
+
+      /* ------------------------------------------------------------------------
+         11. START OVERLAY (CLICK, TOUCHEND, KEYBOARD, OR GAZE DWELL TO START)
+         ------------------------------------------------------------------------ */
+      const startOverlay = document.getElementById('start-overlay');
+      const startBtn = document.getElementById('start-btn');
+      const startDwellFill = document.getElementById('start-dwell-fill');
+      let startDwellRaf = null;
+
+      function unlockAndStart() {
+        initAudio();
+        ensureAudioRunning();
+        if (!startOverlay.classList.contains('hidden')) {
+          startOverlay.classList.add('hidden');
+          // Fully remove hidden overlay from layout so iPadOS Safari never tints edges from it
+          setTimeout(() => {
+            if (startOverlay.classList.contains('hidden')) {
+              startOverlay.style.display = 'none';
+            }
+          }, 480);
+          restartScannerIfNeeded();
+        }
+      }
+
+      // Use touchend + click (never touchstart + preventDefault) so iOS WKWebView
+      // (Firefox/Chrome on iOS) always treats the tap as a valid audio unlock gesture.
+      startBtn.addEventListener('touchend', unlockAndStart, { passive: true });
+      startBtn.addEventListener('click', unlockAndStart);
+
+      startBtn.addEventListener('pointerenter', () => {
+        const startT = performance.now();
+        function tick(ts) {
+          const p = Math.min(1, (ts - startT) / 800);
+          startDwellFill.style.width = `${p * 100}%`;
+          if (p >= 1) {
+            unlockAndStart();
+          } else {
+            startDwellRaf = requestAnimationFrame(tick);
+          }
+        }
+        startDwellRaf = requestAnimationFrame(tick);
+      });
+
+      startBtn.addEventListener('pointerleave', () => {
+        cancelAnimationFrame(startDwellRaf);
+        startDwellFill.style.width = '0%';
+      });
+
+      /* ------------------------------------------------------------------------
+         12. TOP BAR CONTROLS (MUTE, FULLSCREEN / FOCUS, REST, SETUP DRAWER)
+         ------------------------------------------------------------------------ */
+      const muteBtn = document.getElementById('mute-btn');
+      const muteLabel = document.getElementById('mute-label');
+
+      muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        muteBtn.classList.toggle('muted', isMuted);
+        muteBtn.setAttribute('aria-pressed', String(isMuted));
+        if (muteLabel) muteLabel.textContent = isMuted ? 'Muted' : 'Sound';
+        updateMasterVolume();
+      });
+
+      const exitFocusBtn = document.getElementById('exit-focus-btn');
+
+      function setFocusMode(enabled, notify = true) {
+        document.body.classList.toggle('focus-mode', enabled);
+        resizeCanvas();
+        if (enabled && notify) {
+          if (isIOSorIPadOS && !isStandalonePWA) {
+            showToast('Focus view on — tip: Safari Share → Add to Home Screen for true borderless mode');
+          } else {
+            showToast('Focus view on — tap "Show Bar" to reveal controls');
+          }
+        }
+      }
+
+      exitFocusBtn.addEventListener('click', () => setFocusMode(false, false));
+
+      document.getElementById('fullscreen-btn').addEventListener('click', async () => {
+        // On iPad/iOS Safari, WebKit's native Fullscreen API triggers the un-suppressible
+        // "It looks like you're typing in full screen" anti-phishing alert when tapping pads.
+        // Use clean Focus Mode instead on iPadOS/iOS.
+        if (isIOSorIPadOS) {
+          setFocusMode(!document.body.classList.contains('focus-mode'));
+          return;
+        }
+
+        try {
+          const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+          if (!isFs) {
+            if (document.fullscreenEnabled === false) {
+              setFocusMode(!document.body.classList.contains('focus-mode'));
+              return;
+            }
+            const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+            if (req) {
+              await Promise.resolve(req.call(document.documentElement));
+            } else {
+              setFocusMode(!document.body.classList.contains('focus-mode'));
+            }
+          } else {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) {
+              await Promise.resolve(exit.call(document));
+            }
+          }
+        } catch (e) {
+          // Gracefully fall back to Focus Mode if Fullscreen API is restricted
+          setFocusMode(!document.body.classList.contains('focus-mode'));
+        }
+      });
+
+      // Rest / Pause button (supports click + gaze dwell)
+      const restBtn = document.getElementById('rest-btn');
+      const restLabel = document.getElementById('rest-label');
+      let restDwellTimer = null;
+
+      function togglePause() {
+        isPaused = !isPaused;
+        document.body.classList.toggle('is-paused', isPaused);
+        restBtn.classList.toggle('is-paused', isPaused);
+        restBtn.setAttribute('aria-pressed', String(isPaused));
+        restLabel.textContent = isPaused ? 'Resume' : 'Rest';
+        if (isPaused) {
+          releaseAllHolds();
+          clearArpTimers();
+          stopScanner();
+        } else {
+          restartScannerIfNeeded();
+        }
+      }
+
+      restBtn.addEventListener('click', togglePause);
+      restBtn.addEventListener('pointerenter', () => {
+        if (settings.accessMode === 'gaze-dwell' || settings.accessMode === 'gaze-instant') {
+          restDwellTimer = setTimeout(togglePause, Number(settings.dwellMs) || 800);
+        }
+      });
+      restBtn.addEventListener('pointerleave', () => clearTimeout(restDwellTimer));
+
+      // Setup Drawer + 2-Second Hold-to-Unlock
+      const setupBtn = document.getElementById('setup-btn');
+      const setupHoldBar = document.getElementById('setup-hold-bar');
+      const setupDrawer = document.getElementById('setup-drawer');
+      const drawerBackdrop = document.getElementById('drawer-backdrop');
+      const closeDrawerBtn = document.getElementById('close-drawer-btn');
+      let holdRaf = null;
+
+      function isDrawerOpen() {
+        return setupDrawer.classList.contains('open');
+      }
+
+      function openDrawer() {
+        releaseAllHolds();
+        setupDrawer.classList.add('open');
+        drawerBackdrop.classList.add('open');
+      }
+
+      function closeDrawer() {
+        setupDrawer.classList.remove('open');
+        drawerBackdrop.classList.remove('open');
+      }
+
+      setupBtn.addEventListener('pointerdown', (e) => {
+        if (!settings.lockSetup) {
+          openDrawer();
+          return;
+        }
+        e.preventDefault();
+        const startT = performance.now();
+        showToast('Hold Setup for 2 seconds to unlock');
+        function step(ts) {
+          const p = Math.min(1, (ts - startT) / 2000);
+          setupHoldBar.style.width = `${p * 100}%`;
+          if (p >= 1) {
+            setupHoldBar.style.width = '0%';
+            openDrawer();
+          } else {
+            holdRaf = requestAnimationFrame(step);
+          }
+        }
+        holdRaf = requestAnimationFrame(step);
+      });
+
+      function cancelSetupHold() {
+        cancelAnimationFrame(holdRaf);
+        setupHoldBar.style.width = '0%';
+      }
+
+      setupBtn.addEventListener('pointerup', cancelSetupHold);
+      setupBtn.addEventListener('pointerleave', cancelSetupHold);
+      closeDrawerBtn.addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+
+      /* ------------------------------------------------------------------------
+         13. BIND SETUP CONTROLS & APPLY SETTINGS
+         ------------------------------------------------------------------------ */
+      const els = {
+        access: document.getElementById('opt-access'),
+        dwell: document.getElementById('opt-dwell'),
+        scanSpeed: document.getElementById('opt-scan-speed'),
+        scanTick: document.getElementById('opt-scan-tick'),
+        layout: document.getElementById('opt-layout'),
+        voice: document.getElementById('opt-voice'),
+        style: document.getElementById('opt-style'),
+        mood: document.getElementById('opt-mood'),
+        volume: document.getElementById('opt-volume'),
+        sustain: document.getElementById('opt-sustain'),
+        drone: document.getElementById('opt-drone'),
+        labels: document.getElementById('opt-labels'),
+        calm: document.getElementById('opt-calm'),
+        contrast: document.getElementById('opt-contrast'),
+        lock: document.getElementById('opt-lock'),
+        groupDwell: document.getElementById('group-dwell'),
+        groupScan: document.getElementById('group-scan'),
+        valDwell: document.getElementById('val-dwell'),
+        valScanSpeed: document.getElementById('val-scan-speed'),
+        valVolume: document.getElementById('val-volume')
+      };
+
+      function syncUIFromSettings() {
+        els.access.value = settings.accessMode;
+        els.dwell.value = String(settings.dwellMs);
+        els.scanSpeed.value = String(settings.scanSpeedMs);
+        els.scanTick.checked = settings.scanTick;
+        els.layout.value = settings.layout;
+        els.voice.value = settings.voice;
+        els.style.value = settings.playStyle;
+        els.mood.value = settings.mood;
+        els.volume.value = String(settings.volume);
+        els.sustain.checked = settings.sustainHold;
+        els.drone.checked = settings.drone;
+        els.labels.checked = settings.showLabels;
+        els.calm.checked = settings.calmVisuals;
+        els.contrast.checked = settings.highContrast;
+        els.lock.checked = settings.lockSetup;
+
+        els.valDwell.textContent = `${(settings.dwellMs / 1000).toFixed(1)}s`;
+        els.valScanSpeed.textContent = `${(settings.scanSpeedMs / 1000).toFixed(1)}s`;
+        els.valVolume.textContent = `${settings.volume}%`;
+
+        els.groupDwell.style.display = settings.accessMode === 'gaze-dwell' ? 'flex' : 'none';
+        els.groupScan.style.display = settings.accessMode === 'switch-1' ? 'flex' : 'none';
+
+        document.body.classList.toggle('show-labels', settings.showLabels);
+        document.body.classList.toggle('calm-visuals', settings.calmVisuals);
+        document.body.classList.toggle('high-contrast', settings.highContrast);
+        document.body.classList.toggle('mode-gaze', settings.accessMode.startsWith('gaze'));
+      }
+
+      els.access.addEventListener('change', () => {
+        releaseAllHolds();
+        settings.accessMode = els.access.value;
+        saveSettings();
+        syncUIFromSettings();
+        restartScannerIfNeeded();
+      });
+
+      els.dwell.addEventListener('input', () => {
+        settings.dwellMs = Number(els.dwell.value);
+        saveSettings();
+        syncUIFromSettings();
+      });
+
+      els.dwell.addEventListener('change', () => {
+        settings.dwellMs = Number(els.dwell.value);
+        saveSettings();
+        syncUIFromSettings();
+      });
+
+      els.scanSpeed.addEventListener('input', () => {
+        settings.scanSpeedMs = Number(els.scanSpeed.value);
+        saveSettings();
+        syncUIFromSettings();
+        restartScannerIfNeeded();
+      });
+
+      els.scanTick.addEventListener('change', () => {
+        settings.scanTick = els.scanTick.checked;
+        saveSettings();
+      });
+
+      els.layout.addEventListener('change', () => {
+        settings.layout = els.layout.value;
+        saveSettings();
+        renderGrid();
+      });
+
+      els.voice.addEventListener('change', () => {
+        settings.voice = els.voice.value;
+        saveSettings();
+      });
+
+      els.style.addEventListener('change', () => {
+        settings.playStyle = els.style.value;
+        saveSettings();
+      });
+
+      els.mood.addEventListener('change', () => {
+        settings.mood = els.mood.value;
+        saveSettings();
+        renderGrid();
+        updateDroneState();
+      });
+
+      els.volume.addEventListener('input', () => {
+        settings.volume = Number(els.volume.value);
+        saveSettings();
+        syncUIFromSettings();
+        updateMasterVolume();
+      });
+
+      els.sustain.addEventListener('change', () => {
+        settings.sustainHold = els.sustain.checked;
+        if (!settings.sustainHold) releaseAllHolds();
+        saveSettings();
+      });
+
+      els.drone.addEventListener('change', () => {
+        settings.drone = els.drone.checked;
+        saveSettings();
+        updateDroneState();
+      });
+
+      els.labels.addEventListener('change', () => {
+        settings.showLabels = els.labels.checked;
+        saveSettings();
+        syncUIFromSettings();
+      });
+
+      els.calm.addEventListener('change', () => {
+        settings.calmVisuals = els.calm.checked;
+        saveSettings();
+        syncUIFromSettings();
+      });
+
+      els.contrast.addEventListener('change', () => {
+        settings.highContrast = els.contrast.checked;
+        saveSettings();
+        syncUIFromSettings();
+      });
+
+      els.lock.addEventListener('change', () => {
+        settings.lockSetup = els.lock.checked;
+        saveSettings();
+        if (settings.lockSetup) showToast('Setup locked — hold 2s to reopen');
+      });
+
+      // Toast helper
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
       function showToast(msg) {
         toastEl.textContent = msg;
         toastEl.classList.add('show');
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
       }
 
-      /* =======================================================================
-         STAFF UI WAKE / SLEEP ENGINE (ZERO-DISTRACTION BY DEFAULT)
-         ======================================================================= */
-      function wakeStaffUi() {
-        if (!sessionStarted) return;
-        staffUiAwake = true;
-        document.body.classList.remove('hide-cursor');
-
-        if (currentView === 'player') {
-          staffBar.classList.remove('hidden');
-          staffBar.classList.add('awake');
-        } else if (currentView === 'choices') {
-          choiceStaffPill.classList.remove('hidden');
-          choiceStaffPill.classList.add('awake');
-        }
-
-        scheduleStaffUiHide();
-      }
-
-      function hideStaffUiImmediately() {
-        clearTimeout(staffHideTimer);
-        staffUiAwake = false;
-        staffBar.classList.remove('awake');
-        choiceStaffPill.classList.remove('awake');
-
-        if (currentView === 'player' && !settingsOpen && !nativeYtUnlocked) {
-          document.body.classList.add('hide-cursor');
-        }
-      }
-
-      function scheduleStaffUiHide() {
-        clearTimeout(staffHideTimer);
-        if (settingsOpen || isHoveringStaffUi || isDraggingSlider) return;
-
-        staffHideTimer = setTimeout(() => {
-          if (settingsOpen || isHoveringStaffUi || isDraggingSlider) return;
-          hideStaffUiImmediately();
-        }, config.autoHideSec * 1000);
-      }
-
-      // Anti-jitter wireless mouse wake (>14px cumulative movement within 400ms)
-      window.addEventListener('mousemove', (e) => {
-        if (!sessionStarted || settingsOpen) return;
-
-        if (lastMouseX === null || lastMouseY === null) {
-          lastMouseX = e.clientX;
-          lastMouseY = e.clientY;
-          mouseWindowStart = performance.now();
-          return;
-        }
-
-        const now = performance.now();
-        if (now - mouseWindowStart > 400) {
-          mouseDistAccum = 0;
-          mouseWindowStart = now;
-        }
-
-        const dx = e.clientX - lastMouseX;
-        const dy = e.clientY - lastMouseY;
-        lastMouseX = e.clientX;
-        lastMouseY = e.clientY;
-        mouseDistAccum += Math.hypot(dx, dy);
-
-        if (staffUiAwake) {
-          scheduleStaffUiHide();
-        } else if (mouseDistAccum > 14) {
-          mouseDistAccum = 0;
-          wakeStaffUi();
-        }
-      }, { passive: true });
-
-      // Explicit mouse click on shield or background wakes staff UI
-      playerShield.addEventListener('mousedown', () => {
-        if (sessionStarted && !settingsOpen) wakeStaffUi();
-      });
-
-      // Keep bar awake while hovering or dragging sliders
-      [staffBar, choiceStaffPill].forEach((el) => {
-        el.addEventListener('mouseenter', () => {
-          isHoveringStaffUi = true;
-          clearTimeout(staffHideTimer);
-        });
-        el.addEventListener('mouseleave', () => {
-          isHoveringStaffUi = false;
-          if (staffUiAwake) scheduleStaffUiHide();
-        });
-      });
-
-      /* =======================================================================
-         YOUTUBE IFRAME PLAYER API & CAPTIONS-OFF ENFORCEMENT
-         ======================================================================= */
-      function loadYouTubeAPI() {
-        const tag = document.createElement('script');
-        tag.src = 'https://www.youtube.com/iframe_api';
-        document.head.appendChild(tag);
-      }
-
-      window.onYouTubeIframeAPIReady = function () {
-        ytApiReady = true;
-        createYTPlayer();
+      /* ------------------------------------------------------------------------
+         14. BOOTSTRAP ON WINDOW LOAD
+         ------------------------------------------------------------------------ */
+      window.onload = function () {
+        activateIOSPlaybackSession();
+        syncUIFromSettings();
+        renderGrid();
       };
-
-      function forceCaptionsOff() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        try { ytPlayer.unloadModule('captions'); } catch (e) {}
-        try { ytPlayer.unloadModule('cc'); } catch (e) {}
-        captionsEnabled = false;
-        btnCaptions.textContent = 'CC: Off';
-        btnCaptions.classList.remove('active-state');
-      }
-
-      function toggleCaptions() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        if (captionsEnabled) {
-          forceCaptionsOff();
-        } else {
-          try { ytPlayer.loadModule('captions'); } catch (e) {}
-          try { ytPlayer.loadModule('cc'); } catch (e) {}
-          captionsEnabled = true;
-          btnCaptions.textContent = 'CC: On';
-          btnCaptions.classList.add('active-state');
-        }
-      }
-
-      function createYTPlayer() {
-        if (!ytApiReady || ytPlayer) return;
-
-        const playerVars = {
-          autoplay: 1,
-          controls: 0,
-          rel: 0,
-          modestbranding: 1,
-          iv_load_policy: 3,
-          cc_load_policy: 0,
-          disablekb: 1,
-          fs: 0,
-          playsinline: 1
-        };
-
-        if (window.location.protocol.startsWith('http')) {
-          playerVars.origin = window.location.origin;
-        }
-
-        ytPlayer = new YT.Player('yt-player-container', {
-          width: '100%',
-          height: '100%',
-          videoId: config.choices[0].videoId,
-          playerVars: playerVars,
-          events: {
-            onReady: function (event) {
-              ytPlayerReady = true;
-              try {
-                const iframe = event.target.getIframe();
-                if (iframe) {
-                  iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-                }
-              } catch (e) {}
-
-              if (pendingPlayIndex !== null) {
-                const idx = pendingPlayIndex;
-                pendingPlayIndex = null;
-                startPlayback(idx);
-              } else {
-                event.target.stopVideo();
-              }
-            },
-            onStateChange: function (event) {
-              if (event.data === YT.PlayerState.PLAYING) {
-                iconPlay.classList.add('hidden');
-                iconPause.classList.remove('hidden');
-                if (!captionsEnabled) {
-                  forceCaptionsOff();
-                }
-              } else if (event.data === YT.PlayerState.PAUSED) {
-                iconPlay.classList.remove('hidden');
-                iconPause.classList.add('hidden');
-              } else if (event.data === YT.PlayerState.ENDED) {
-                if (activeChoiceIndex !== null) {
-                  savedTimestamps[activeChoiceIndex] = 0;
-                  persistTimestamps();
-                }
-                showChoiceScreen(false);
-              }
-            },
-            onError: function (event) {
-              handleYouTubeError(event.data);
-            }
-          }
-        });
-      }
-
-      function handleYouTubeError(code) {
-        let title = `YouTube Error (${code})`;
-        let msg = 'This video could not be played right now.';
-
-        if (code === 153) {
-          title = 'YouTube Error 153 — HTTPS Referrer Required';
-          msg = 'YouTube blocks embedded playback from local file:// URLs. Host this index.html on GitHub Pages (https://) to resolve this automatically.';
-        } else if (code === 101 || code === 150) {
-          title = 'Embedding Disabled by Uploader';
-          msg = 'The owner of this video has disabled external website embedding. Press S to paste a different YouTube link.';
-        } else if (code === 100) {
-          title = 'Video Not Found';
-          msg = 'This YouTube video ID could not be found or is private. Press S to update it.';
-        }
-
-        errorTitleEl.textContent = title;
-        errorMsgEl.textContent = msg;
-        playerErrorOverlay.classList.remove('hidden');
-        document.body.classList.remove('hide-cursor');
-      }
-
-      /* =======================================================================
-         PROGRESS POLLING & AUTO-SAVE TIMESTAMP
-         ======================================================================= */
-      function startProgressPolling() {
-        clearInterval(progressInterval);
-        progressInterval = setInterval(() => {
-          if (currentView !== 'player' || !ytPlayer || !ytPlayerReady) return;
-          if (typeof ytPlayer.getCurrentTime !== 'function') return;
-
-          const cur = ytPlayer.getCurrentTime() || 0;
-          const dur = ytPlayer.getDuration() || 0;
-
-          if (!isDraggingSlider && dur > 0) {
-            timelineSlider.max = Math.floor(dur);
-            timelineSlider.value = Math.floor(cur);
-            timeCurrentEl.textContent = formatTime(cur);
-            timeDurationEl.textContent = formatTime(dur);
-          }
-
-          // Auto-save timestamp every 4 seconds if resume is enabled for active video
-          const now = Date.now();
-          if (activeChoiceIndex !== null && config.choices[activeChoiceIndex].resume && cur > 2 && now - lastSaveEpoch > 4000) {
-            savedTimestamps[activeChoiceIndex] = Math.floor(cur);
-            persistTimestamps();
-            lastSaveEpoch = now;
-          }
-        }, 500);
-      }
-
-      function saveOutgoingTimestamp() {
-        if (activeChoiceIndex === null || !ytPlayer || !ytPlayerReady) return;
-        const choice = config.choices[activeChoiceIndex];
-        if (choice.resume && typeof ytPlayer.getCurrentTime === 'function') {
-          const t = ytPlayer.getCurrentTime();
-          if (t && !isNaN(t) && t > 2) {
-            savedTimestamps[activeChoiceIndex] = Math.floor(t);
-            persistTimestamps();
-          }
-        }
-      }
-
-      /* =======================================================================
-         VIEW NAVIGATION & PLAYBACK CONTROL
-         ======================================================================= */
-      function setThumbnailWithFallback(imgEl, videoId) {
-        const maxResUrl = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
-        const hqUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
-
-        imgEl.dataset.fallbackTried = '0';
-        imgEl.onerror = function () {
-          if (imgEl.dataset.fallbackTried === '0') {
-            imgEl.dataset.fallbackTried = '1';
-            imgEl.src = hqUrl;
-          }
-        };
-        imgEl.onload = function () {
-          // Older YouTube videos return a 120x90 placeholder for maxresdefault.jpg
-          if (imgEl.dataset.fallbackTried === '0' && imgEl.naturalWidth <= 120) {
-            imgEl.dataset.fallbackTried = '1';
-            imgEl.src = hqUrl;
-          }
-        };
-        imgEl.src = maxResUrl;
-      }
-
-      function renderChoiceTitles() {
-        [0, 1].forEach((i) => {
-          const choice = config.choices[i];
-          document.getElementById(`title-${i}`).textContent = choice.title;
-          document.getElementById(`card-${i}`).setAttribute('aria-label', choice.title);
-
-          const thumbEl = document.getElementById(`thumb-${i}`);
-          thumbEl.alt = `${choice.title} video thumbnail`;
-          setThumbnailWithFallback(thumbEl, choice.videoId);
-
-          const pillEl = document.getElementById(`resume-pill-${i}`);
-          const savedSec = savedTimestamps[i] || 0;
-          if (choice.resume && savedSec > 5) {
-            pillEl.textContent = `Resume ${formatTime(savedSec)}`;
-            pillEl.classList.remove('hidden');
-          } else {
-            pillEl.classList.add('hidden');
-          }
-        });
-      }
-
-      function setNativeYtUnlocked(unlocked) {
-        nativeYtUnlocked = unlocked;
-        playerScreen.classList.toggle('native-unlocked', unlocked);
-        relockPill.classList.toggle('hidden', !unlocked);
-        if (unlocked) {
-          document.body.classList.remove('hide-cursor');
-          showToast('Native YouTube unlocked — click Re-lock Shield when done');
-        } else {
-          showToast('Protective shield re-locked');
-          scheduleStaffUiHide();
-        }
-      }
-
-      function startSession(goFullscreen) {
-        sessionStarted = true;
-        startupScreen.classList.add('hidden');
-        showChoiceScreen(false);
-        startProgressPolling();
-
-        if (goFullscreen) {
-          requestFullscreenSafe();
-        }
-      }
-
-      function requestFullscreenSafe() {
-        const el = document.documentElement;
-        if (!document.fullscreenElement && el.requestFullscreen) {
-          el.requestFullscreen().catch(() => {});
-        }
-      }
-
-      function toggleFullscreen() {
-        if (!document.fullscreenElement) {
-          requestFullscreenSafe();
-        } else if (document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        }
-      }
-
-      function showChoiceScreen(saveTime = true) {
-        if (saveTime) saveOutgoingTimestamp();
-        if (nativeYtUnlocked) setNativeYtUnlocked(false);
-        if (ytPlayer && ytPlayerReady && typeof ytPlayer.pauseVideo === 'function') {
-          try { ytPlayer.pauseVideo(); } catch (e) {}
-        }
-
-        activeChoiceIndex = null;
-        currentView = 'choices';
-        renderChoiceTitles();
-        playerErrorOverlay.classList.add('hidden');
-        playerScreen.classList.add('hidden');
-        staffBar.classList.add('hidden');
-        staffBar.classList.remove('awake');
-        choiceScreen.classList.remove('hidden');
-        choiceStaffPill.classList.remove('hidden');
-        document.body.classList.remove('hide-cursor');
-
-        // Keep corner staff pill hidden until mouse moves
-        choiceStaffPill.classList.remove('awake');
-        staffUiAwake = false;
-      }
-
-      function startPlayback(choiceIndex, forceRestart = false) {
-        const choice = config.choices[choiceIndex];
-        activeChoiceIndex = choiceIndex;
-        currentView = 'player';
-        captionsEnabled = false;
-
-        if (nativeYtUnlocked) setNativeYtUnlocked(false);
-
-        choiceScreen.classList.add('hidden');
-        choiceStaffPill.classList.add('hidden');
-        choiceStaffPill.classList.remove('awake');
-        playerErrorOverlay.classList.add('hidden');
-        playerScreen.classList.remove('hidden');
-        staffBar.classList.remove('hidden');
-
-        // Pure unobstructed video by default: never wake Staff UI on switch launch
-        hideStaffUiImmediately();
-
-        if (!ytPlayerReady || !ytPlayer) {
-          pendingPlayIndex = choiceIndex;
-          return;
-        }
-
-        const startSeconds = (!forceRestart && choice.resume) ? (savedTimestamps[choiceIndex] || 0) : 0;
-
-        try {
-          ytPlayer.loadVideoById({
-            videoId: choice.videoId,
-            startSeconds: startSeconds
-          });
-          ytPlayer.playVideo();
-          setTimeout(forceCaptionsOff, 450);
-        } catch (err) {
-          handleYouTubeError('load');
-        }
-      }
-
-      function triggerSwitch(choiceIndex) {
-        if (!sessionStarted || settingsOpen) return;
-
-        // Enforce anti-spam cooldown
-        const now = performance.now();
-        if (now - lastTriggerTime < config.cooldownSec * 1000) return;
-        lastTriggerTime = now;
-
-        // Pressing already-playing switch
-        if (currentView === 'player' && activeChoiceIndex === choiceIndex) {
-          if (config.restartActiveSwitch) {
-            savedTimestamps[choiceIndex] = 0;
-            persistTimestamps();
-            startPlayback(choiceIndex, true);
-          }
-          return;
-        }
-
-        // Switching from the other video
-        if (currentView === 'player' && activeChoiceIndex !== choiceIndex) {
-          saveOutgoingTimestamp();
-          startPlayback(choiceIndex, false);
-          return;
-        }
-
-        // Launching from Choice Menu
-        if (currentView === 'choices') {
-          const cardEl = document.getElementById(`card-${choiceIndex}`);
-          cardEl.classList.add('activated');
-          setTimeout(() => {
-            cardEl.classList.remove('activated');
-            startPlayback(choiceIndex, false);
-          }, 220);
-        }
-      }
-
-      /* =======================================================================
-         HARDWARE INPUT ENGINE (ZERO DELAY USB ENCODER + KEYBOARD)
-         ======================================================================= */
-      function updateHardwareStatusUI(gamepads) {
-        let found = null;
-        for (let i = 0; i < gamepads.length; i++) {
-          if (gamepads[i]) {
-            found = gamepads[i];
-            break;
-          }
-        }
-
-        if (found) {
-          const name = found.id || 'USB Arcade Encoder';
-          startupHwDot.classList.add('connected');
-          startupHwText.textContent = `USB Encoder Connected: ${name}`;
-          testerDeviceName.textContent = name;
-        } else {
-          startupHwDot.classList.remove('connected');
-          startupHwText.textContent = 'Waiting for USB Arcade Encoder (press any button to wake)...';
-          testerDeviceName.textContent = 'No USB encoder detected';
-        }
-      }
-
-      window.addEventListener('gamepadconnected', () => {
-        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
-      });
-      window.addEventListener('gamepaddisconnected', () => {
-        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
-      });
-
-      function pollGamepads() {
-        const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
-        const pressedNow = [];
-
-        for (let g = 0; g < gamepads.length; g++) {
-          const pad = gamepads[g];
-          if (!pad) continue;
-
-          if (!prevGamepadButtons[g]) {
-            prevGamepadButtons[g] = new Array(pad.buttons.length).fill(false);
-          }
-
-          for (let b = 0; b < pad.buttons.length; b++) {
-            const btn = pad.buttons[b];
-            const isPressed = Boolean(btn.pressed || btn.value > 0.5);
-            const wasPressed = Boolean(prevGamepadButtons[g][b]);
-
-            if (isPressed) pressedNow.push(b);
-
-            // Strictly edge-triggered: released -> pressed
-            if (isPressed && !wasPressed) {
-              updateHardwareStatusUI(gamepads);
-
-              if (settingsOpen && learningSwitchIndex !== null) {
-                config.choices[learningSwitchIndex].gamepadBtn = b;
-                document.getElementById(`map-idx-${learningSwitchIndex}`).textContent = b;
-                stopLearningMode();
-                showToast(`Switch ${learningSwitchIndex + 1} mapped to Button ${b}`);
-              } else if (sessionStarted && !settingsOpen) {
-                // Physical switches NEVER wake the Staff UI
-                if (b === config.choices[0].gamepadBtn) {
-                  triggerSwitch(0);
-                } else if (b === config.choices[1].gamepadBtn) {
-                  triggerSwitch(1);
-                }
-              }
-            }
-            prevGamepadButtons[g][b] = isPressed;
-          }
-        }
-
-        if (settingsOpen) {
-          testerLiveBtn.textContent = pressedNow.length > 0
-            ? `Button ${pressedNow.join(', ')} pressed`
-            : 'None pressed';
-        }
-
-        requestAnimationFrame(pollGamepads);
-      }
-
-      // Keyboard Shortcuts
-      window.addEventListener('keydown', (e) => {
-        if (settingsOpen) {
-          if (e.key === 'Escape') closeSettings();
-          return;
-        }
-        if (!sessionStarted) return;
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-
-        // Switch keys 1 & 2 NEVER wake the Staff UI
-        if (e.key === '1') {
-          e.preventDefault();
-          triggerSwitch(0);
-          return;
-        }
-        if (e.key === '2') {
-          e.preventDefault();
-          triggerSwitch(1);
-          return;
-        }
-
-        // Staff shortcuts wake the Staff UI (except H which hides it)
-        const lower = e.key.toLowerCase();
-
-        if (lower === 'h') {
-          e.preventDefault();
-          hideStaffUiImmediately();
-          return;
-        }
-
-        if (lower === 's') {
-          e.preventDefault();
-          openSettings();
-          return;
-        }
-
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          if (nativeYtUnlocked) {
-            setNativeYtUnlocked(false);
-          } else {
-            showChoiceScreen(true);
-            wakeStaffUi();
-          }
-          return;
-        }
-
-        if (currentView === 'player' && ytPlayer && ytPlayerReady) {
-          if (e.code === 'Space') {
-            e.preventDefault();
-            togglePlayPause();
-            wakeStaffUi();
-          } else if (lower === 'm') {
-            e.preventDefault();
-            toggleMute();
-            wakeStaffUi();
-          } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            seekRelative(-30);
-            wakeStaffUi();
-          } else if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            seekRelative(30);
-            wakeStaffUi();
-          }
-        }
-      });
-
-      /* =======================================================================
-         STAFF CONTROL BAR ACTIONS
-         ======================================================================= */
-      function togglePlayPause() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        const state = ytPlayer.getPlayerState();
-        if (state === YT.PlayerState.PLAYING) {
-          ytPlayer.pauseVideo();
-        } else {
-          ytPlayer.playVideo();
-        }
-      }
-
-      function seekRelative(deltaSec) {
-        if (!ytPlayer || !ytPlayerReady) return;
-        const cur = ytPlayer.getCurrentTime() || 0;
-        const dur = ytPlayer.getDuration() || 0;
-        const target = Math.max(0, Math.min(dur || cur + deltaSec, cur + deltaSec));
-        ytPlayer.seekTo(target, true);
-        timeCurrentEl.textContent = formatTime(target);
-        timelineSlider.value = Math.floor(target);
-      }
-
-      function toggleMute() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        if (ytPlayer.isMuted()) {
-          ytPlayer.unMute();
-          iconVol.classList.remove('hidden');
-          iconMuted.classList.add('hidden');
-        } else {
-          ytPlayer.mute();
-          iconVol.classList.add('hidden');
-          iconMuted.classList.remove('hidden');
-        }
-      }
-
-      timelineSlider.addEventListener('pointerdown', () => {
-        isDraggingSlider = true;
-        clearTimeout(staffHideTimer);
-      });
-      timelineSlider.addEventListener('input', () => {
-        timeCurrentEl.textContent = formatTime(timelineSlider.value);
-      });
-      timelineSlider.addEventListener('change', () => {
-        if (ytPlayer && ytPlayerReady) {
-          ytPlayer.seekTo(Number(timelineSlider.value), true);
-        }
-        isDraggingSlider = false;
-        scheduleStaffUiHide();
-      });
-
-      volumeSlider.addEventListener('pointerdown', () => {
-        isDraggingSlider = true;
-        clearTimeout(staffHideTimer);
-      });
-      volumeSlider.addEventListener('input', () => {
-        if (ytPlayer && ytPlayerReady) {
-          const val = Number(volumeSlider.value);
-          ytPlayer.setVolume(val);
-          if (val > 0 && ytPlayer.isMuted()) {
-            ytPlayer.unMute();
-            iconVol.classList.remove('hidden');
-            iconMuted.classList.add('hidden');
-          }
-        }
-      });
-      volumeSlider.addEventListener('change', () => {
-        isDraggingSlider = false;
-        scheduleStaffUiHide();
-      });
-
-      /* =======================================================================
-         STAFF SETTINGS DRAWER
-         ======================================================================= */
-      function stopLearningMode() {
-        learningSwitchIndex = null;
-        document.getElementById('btn-map-0').classList.remove('learning');
-        document.getElementById('btn-map-1').classList.remove('learning');
-      }
-
-      function openSettings() {
-        settingsOpen = true;
-        clearTimeout(staffHideTimer);
-        document.body.classList.remove('hide-cursor');
-        stopLearningMode();
-        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
-
-        document.getElementById('input-opacity').value = config.uiOpacity;
-        document.getElementById('opacity-val').textContent = `${config.uiOpacity}%`;
-        document.getElementById('input-autohide').value = config.autoHideSec;
-        document.getElementById('autohide-val').textContent = `${config.autoHideSec.toFixed(1)}s`;
-
-        document.getElementById('map-idx-0').textContent = config.choices[0].gamepadBtn;
-        document.getElementById('map-idx-1').textContent = config.choices[1].gamepadBtn;
-
-        document.getElementById('input-cooldown').value = config.cooldownSec;
-        document.getElementById('cooldown-val').textContent = `${config.cooldownSec.toFixed(1)}s`;
-        document.getElementById('input-restart-active').checked = config.restartActiveSwitch;
-
-        [0, 1].forEach((i) => {
-          document.getElementById(`input-title-${i}`).value = config.choices[i].title;
-          document.getElementById(`input-url-${i}`).value = config.choices[i].videoId;
-          document.getElementById(`input-resume-${i}`).checked = config.choices[i].resume;
-        });
-
-        settingsBackdrop.classList.remove('hidden');
-      }
-
-      function closeSettings() {
-        settingsOpen = false;
-        stopLearningMode();
-        settingsBackdrop.classList.add('hidden');
-        if (currentView === 'player') {
-          scheduleStaffUiHide();
-        }
-      }
-
-      function applySettingsFromDrawer() {
-        config.uiOpacity = parseInt(document.getElementById('input-opacity').value, 10) || 42;
-        config.autoHideSec = parseFloat(document.getElementById('input-autohide').value) || 2.5;
-        config.cooldownSec = parseFloat(document.getElementById('input-cooldown').value);
-        if (isNaN(config.cooldownSec)) config.cooldownSec = 2.5;
-        config.restartActiveSwitch = document.getElementById('input-restart-active').checked;
-
-        [0, 1].forEach((i) => {
-          const newTitle = document.getElementById(`input-title-${i}`).value.trim();
-          const newId = extractYouTubeId(document.getElementById(`input-url-${i}`).value);
-          const newResume = document.getElementById(`input-resume-${i}`).checked;
-
-          if (newId && newId !== config.choices[i].videoId) {
-            savedTimestamps[i] = 0;
-            persistTimestamps();
-          }
-
-          config.choices[i].title = newTitle || DEFAULT_CONFIG.choices[i].title;
-          config.choices[i].videoId = newId || DEFAULT_CONFIG.choices[i].videoId;
-          config.choices[i].resume = newResume;
-        });
-
-        applyAppearanceTokens();
-        saveConfig();
-        renderChoiceTitles();
-        closeSettings();
-        showToast('Settings saved');
-      }
-
-      function resetToDefaults() {
-        config = structuredClone(DEFAULT_CONFIG);
-        savedTimestamps = [0, 0];
-        saveConfig();
-        persistTimestamps();
-        applyAppearanceTokens();
-        renderChoiceTitles();
-        openSettings();
-        showToast('Reset to default settings');
-      }
-
-      /* =======================================================================
-         WIRE UP BUTTONS & INITIALIZE
-         ======================================================================= */
-      document.getElementById('btn-start-fullscreen').addEventListener('click', () => startSession(true));
-      document.getElementById('btn-start-windowed').addEventListener('click', () => startSession(false));
-      document.getElementById('btn-start-settings').addEventListener('click', openSettings);
-      document.getElementById('card-0').addEventListener('click', () => triggerSwitch(0));
-      document.getElementById('card-1').addEventListener('click', () => triggerSwitch(1));
-
-      document.getElementById('btn-choice-fullscreen').addEventListener('click', toggleFullscreen);
-      document.getElementById('btn-choice-settings').addEventListener('click', openSettings);
-      document.getElementById('btn-error-return').addEventListener('click', () => showChoiceScreen(false));
-      relockPill.addEventListener('click', () => setNativeYtUnlocked(false));
-
-      // Staff Bar buttons
-      document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
-      document.getElementById('btn-skip-back').addEventListener('click', () => seekRelative(-30));
-      document.getElementById('btn-skip-fwd').addEventListener('click', () => seekRelative(30));
-      document.getElementById('btn-mute').addEventListener('click', toggleMute);
-      btnCaptions.addEventListener('click', toggleCaptions);
-      document.getElementById('btn-quick-0').addEventListener('click', () => {
-        saveOutgoingTimestamp();
-        startPlayback(0, false);
-      });
-      document.getElementById('btn-quick-1').addEventListener('click', () => {
-        saveOutgoingTimestamp();
-        startPlayback(1, false);
-      });
-      document.getElementById('btn-choices').addEventListener('click', () => showChoiceScreen(true));
-      document.getElementById('btn-unlock-yt').addEventListener('click', () => setNativeYtUnlocked(!nativeYtUnlocked));
-      document.getElementById('btn-open-settings').addEventListener('click', openSettings);
-      document.getElementById('btn-hide-bar').addEventListener('click', hideStaffUiImmediately);
-
-      // Live appearance sliders
-      document.getElementById('input-opacity').addEventListener('input', (e) => {
-        config.uiOpacity = parseInt(e.target.value, 10);
-        document.getElementById('opacity-val').textContent = `${config.uiOpacity}%`;
-        applyAppearanceTokens();
-      });
-      document.getElementById('input-autohide').addEventListener('input', (e) => {
-        config.autoHideSec = parseFloat(e.target.value);
-        document.getElementById('autohide-val').textContent = `${config.autoHideSec.toFixed(1)}s`;
-      });
-      document.getElementById('input-cooldown').addEventListener('input', (e) => {
-        document.getElementById('cooldown-val').textContent = `${parseFloat(e.target.value).toFixed(1)}s`;
-      });
-
-      // Reset saved positions
-      document.getElementById('btn-reset-pos-0').addEventListener('click', () => {
-        savedTimestamps[0] = 0;
-        persistTimestamps();
-        renderChoiceTitles();
-        showToast('Switch 1 saved position reset to 0:00');
-      });
-      document.getElementById('btn-reset-pos-1').addEventListener('click', () => {
-        savedTimestamps[1] = 0;
-        persistTimestamps();
-        renderChoiceTitles();
-        showToast('Switch 2 saved position reset to 0:00');
-      });
-
-      document.getElementById('btn-reset-mapping').addEventListener('click', () => {
-        config.choices[0].gamepadBtn = 0;
-        config.choices[1].gamepadBtn = 1;
-        document.getElementById('map-idx-0').textContent = '0';
-        document.getElementById('map-idx-1').textContent = '1';
-        saveConfig();
-        showToast('Button mapping reset to Btn 0 / Btn 1');
-      });
-      document.getElementById('btn-reset-pos-1').addEventListener('click', () => {
-        savedTimestamps[1] = 0;
-        persistTimestamps();
-        showToast('Switch 2 saved position reset to 0:00');
-      });
-
-      // Hardware button mapping
-      document.getElementById('btn-map-0').addEventListener('click', () => {
-        stopLearningMode();
-        learningSwitchIndex = 0;
-        document.getElementById('btn-map-0').classList.add('learning');
-        showToast('Press the physical Blue arcade button now...');
-      });
-      document.getElementById('btn-map-1').addEventListener('click', () => {
-        stopLearningMode();
-        learningSwitchIndex = 1;
-        document.getElementById('btn-map-1').classList.add('learning');
-        showToast('Press the physical Yellow arcade button now...');
-      });
-
-      // Drawer actions
-      document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
-      document.getElementById('btn-save-settings').addEventListener('click', applySettingsFromDrawer);
-      document.getElementById('btn-drawer-choices').addEventListener('click', () => {
-        closeSettings();
-        showChoiceScreen(true);
-      });
-      document.getElementById('btn-drawer-fullscreen').addEventListener('click', toggleFullscreen);
-      document.getElementById('btn-reset-defaults').addEventListener('click', resetToDefaults);
-      settingsBackdrop.addEventListener('click', (e) => {
-        if (e.target === settingsBackdrop) closeSettings();
-      });
-
-      // Bootstrap on load
-      window.addEventListener('load', () => {
-        applyAppearanceTokens();
-        renderChoiceTitles();
-        loadYouTubeAPI();
-        requestAnimationFrame(pollGamepads);
-      });
     })();
   </script>
 </body>
